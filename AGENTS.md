@@ -1,12 +1,12 @@
 ---
 id: GOV-ROOT
 title: "Ponto de Entrada Universal de Governança"
-version: 1.0.0
+version: 1.1.0
 status: active
 scope: global
 compliance_refs: ["ISO-42001", "NIST-AI-RMF", "LGPD"]
 enforcement: mandatory
-last_reviewed: 2026-11-30
+last_reviewed: 2026-12-01
 ---
 
 # AGENTS.md — Ponto de Entrada Universal
@@ -18,7 +18,8 @@ repositório. Ele é a **porta de entrada obrigatória** da Biblioteca de Govern
 
 Antes de propor, escrever ou executar qualquer código, o agente DEVE:
 
-1. **Ler a constituição operacional**: ler integralmente `library/rules.md`.
+1. **Ler a constituição operacional**: ler integralmente `library/rules.md` e as regras
+   em `library/rules/*.md` (incluindo `library/rules/doc-boundary.md`).
 2. **Ler as normas**: ler todos os documentos `library/00-*.md` até `library/06-*.md`.
 3. **Ler as fichas de agente**: consultar `library/charters/` para saber qual papel
    (AGT-001, AGT-002, AGT-003) se aplica à tarefa e respeitar seus limites.
@@ -33,6 +34,9 @@ Antes de propor, escrever ou executar qualquer código, o agente DEVE:
   como regra de engenharia. Só deve ser lido quando o usuário pedir explicitamente.
 - A Biblioteca de Governança é todo o restante do repositório (fora `dev/`): é o
   conteúdo portátil que pode ser clonado/injetado em `.agent/` de outros projetos.
+- **Fronteira de documentação (`library/rules/doc-boundary.md`)**: agentes operando em
+  projetos são proibidos de acessar `../docs/` (ou `../docs/diario/`, `../docs/bagagem/`).
+  O gatilho `"Agente, documentar!"` / `"documentar"` atua exclusivamente em `./docs/` local.
 - **Gates de aprovação humana (HITL)** são obrigatórios antes de: commit destrutivo,
   merge, alteração de schema, migração destrutiva, push em branch protegida ou deploy
   em produção. Ver `library/02-gates-e-hitl.md`.

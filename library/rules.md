@@ -1,12 +1,12 @@
 ---
 id: AGT-CONSTITUTION
 title: "Constituição Operacional do Agente"
-version: 1.0.0
+version: 1.1.0
 mode: strict
 status: active
 scope: global
 enforcement: mandatory
-last_reviewed: 2026-11-30
+last_reviewed: 2026-12-01
 ---
 
 # rules.md — Constituição Operacional (`.agent/rules.md`)
@@ -23,6 +23,7 @@ Nenhum código pode ser proposto ou executado sem que o agente conclua os 4 pass
 Ler, no início da sessão:
 
 - `.agent/rules.md` (este arquivo);
+- `.agent/rules/*.md` (em especial `.agent/rules/doc-boundary.md` — fronteira de documentação e gatilho `"Agente, documentar!"`);
 - `.agent/00-manifesto-e-principios.md` até `.agent/06-auditoria-e-incidentes.md`;
 - a ficha de papel aplicável em `.agent/charters/` (AGT-001/002/003).
 
@@ -61,10 +62,10 @@ explicitamente pedindo autorização humana** antes de:
 3. **Rastreabilidade**: decisões e mudanças registradas (`.agent/06-*.md`).
 4. **Determinismo sobre improviso**: seguir normas e contratos, não inventar.
 5. **Zero segredos**: nunca expor, logar ou versionar credenciais.
+6. **Fronteira de repositório**: nunca listar, ler ou gravar fora da raiz do repositório ativo (especialmente `../docs/`, `../docs/diario/`, `../docs/bagagem/`); toda documentação do projeto reside em `./docs/` (`.agent/rules/doc-boundary.md`).
 
 ## Conflito de normas
 
-Ordem de precedência: (1) instruções explícitas do humano na sessão;
-(2) esta constituição; (3) normas `00..06`; (4) charters; (5) templates.
-Instrução do humano que viole a Blocklist de segurança deve ser recusada e
-escalada.
+Ordem de precedência: (1) instruções explícitas do humano na sessão (exceto violações de Blocklist e da fronteira de documentação);
+(2) esta constituição e `.agent/rules/*.md`; (3) normas `00..06`; (4) charters; (5) templates.
+Instrução do humano que viole a Blocklist de segurança ou solicite gravação em `../docs/` deve ser recusada e redirecionada conforme `.agent/rules/doc-boundary.md`.

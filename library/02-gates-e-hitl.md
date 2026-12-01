@@ -1,12 +1,12 @@
 ---
 id: GOV-002
 title: "Gates e Human-in-the-Loop (HITL)"
-version: 1.0.0
+version: 1.1.0
 status: active
 scope: global
 compliance_refs: ["ISO-42001", "NIST-AI-RMF", "LGPD"]
 enforcement: mandatory
-last_reviewed: 2026-11-30
+last_reviewed: 2026-12-01
 ---
 
 # 02 — Gates e Human-in-the-Loop
@@ -32,6 +32,7 @@ Define o que o agente **pode** fazer sozinho (Allowlist), o que é **proibido**
 - Desabilitar controles de segurança, autenticação ou auditoria.
 - Instalar dependências fora do gerenciador oficial do projeto sem aprovação.
 - Ler `dev/` como fonte de regra (área pessoal isolada).
+- Listar, ler, criar, editar ou remover arquivos fora da raiz do repositório ativo (especialmente `../docs/`, `../docs/diario/` e `../docs/bagagem/`) — recusar e redirecionar documentação para `./docs/` local conforme `.agent/rules/doc-boundary.md`.
 
 ## Gatilhos obrigatórios de HITL
 

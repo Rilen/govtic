@@ -173,6 +173,9 @@ def classify(rel: Path, root: Path):
     # library/charters/*.md -> agent-charter
     if "library" in parts and "charters" in parts and name.endswith(".md"):
         return root / "schemas" / "agent-charter.schema.json", None
+    # library/rules/*.md -> rule-document
+    if "library" in parts and "rules" in parts and name.endswith(".md"):
+        return root / "schemas" / "rule-document.schema.json", None
     # library/rules.md e library/NN-*.md -> rule-document
     if "library" in parts and len(parts) == 2 and name.endswith(".md"):
         if name == "rules.md" or re.match(r"^\d{2}-.*\.md$", name):

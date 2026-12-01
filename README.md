@@ -1,11 +1,11 @@
 ---
 id: GOV-README
 title: "Biblioteca de Governança de IA e Engenharia"
-version: 1.0.0
+version: 1.1.0
 status: active
 scope: global
 enforcement: recommended
-last_reviewed: 2026-11-30
+last_reviewed: 2026-12-01
 ---
 
 # governance — Biblioteca de Governança de IA e Engenharia
@@ -31,6 +31,7 @@ projetos novos (greenfield) ou legados (brownfield).
 | `AGENTS.md` | Ponto de entrada lido automaticamente pelos agentes. |
 | `library/` | Núcleo portátil exportado para `<projeto>/.agent/`. |
 | `library/rules.md` | Constituição operacional (Protocolo de Inicialização). |
+| `library/rules/` | Regras portáteis específicas (ex.: `doc-boundary.md` — fronteira `./docs/` e gatilho `"Agente, documentar!"`). |
 | `library/00..06-*.md` | Normas: princípios, trilhas, gates, contratos, segurança, legado, auditoria. |
 | `library/charters/` | Fichas de autorização por papel (AGT-001..003). |
 | `library/templates/` | Templates copiáveis para projetos-alvo. |

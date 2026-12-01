@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://github.com/Rilen/governance/schemas/rule-document.schema.json",
   "title": "Rule Document Frontmatter",
-  "description": "Valida o YAML frontmatter de documentos normativos (library/rules.md e library/00..06-*.md).",
+  "description": "Valida o YAML frontmatter de documentos normativos (library/rules.md, library/rules/*.md e library/00..06-*.md).",
   "type": "object",
   "additionalProperties": false,
   "required": [

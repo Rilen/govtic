@@ -89,7 +89,7 @@ echo "  Data: $INSTALLED_AT"
 # ----------------------------- copia library/ ------------------------------ #
 echo "Copiando library/ -> .agent/ ..."
 mkdir -p "$AGENT_DIR"
-# Copia o CONTEÚDO de library/ (inclui rules.md, 00..06, charters, templates).
+# Copia o CONTEÚDO de library/ (inclui rules.md, rules/*, 00..06, charters, templates).
 cp -a "$LIBRARY_DIR/." "$AGENT_DIR/"
 
 # Garante que dev/ jamais seja copiado (defesa em profundidade).
@@ -113,10 +113,11 @@ managed_block() {
 ## Governança (gerenciado por install-agent-gov.sh — não editar manualmente)
 
 - Projeto: $PROJECT_NAME | Modo: $MODE | Instalado: $INSTALLED_AT
-- Ler \`.agent/rules.md\` e os documentos \`.agent/00-*.md\` a \`.agent/06-*.md\` no início da sessão.
+- Ler \`.agent/rules.md\`, \`.agent/rules/doc-boundary.md\` e os documentos \`.agent/00-*.md\` a \`.agent/06-*.md\` no início da sessão.
+- Fronteira de documentação (\`.agent/rules/doc-boundary.md\`): proibido listar, ler ou gravar fora deste repositório (especialmente \`../docs/\`, \`../docs/diario/\`, \`../docs/bagagem/\`); o gatilho \`"Agente, documentar!"\` / \`"documentar"\` atua exclusivamente em \`./docs/\` local.
 - Consultar \`.agent/charters/\` (AGT-001/002/003) e respeitar o papel e seus limites.
 - Classificar o risco (Rapid/Standard/Critical) conforme \`.agent/01-trilhas-de-risco.md\`.
-- Nenhuma alteração de código de negócio sem contrato em \`docs/\` (\`.agent/03-*.md\`).
+- Nenhuma alteração de código de negócio sem contrato em \`./docs/\` (\`.agent/03-*.md\`).
 - Gates HITL obrigatórios antes de merge, push em branch protegida, migração destrutiva ou deploy.
 - Em modo brownfield, seguir \`.agent/05-projetos-legados.md\`.
 <!-- END GOVERNANCE -->
