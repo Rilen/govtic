@@ -40,9 +40,10 @@ export function Timeline({ events, mermaidDiagram, onEventSelect }: TimelineProp
       startOnLoad: false,
       theme: 'base',
       securityLevel: 'loose',
-      timeline: { useMaxWidth: false },
+      timeline: { useMaxWidth: true },
       flowchart: { useMaxWidth: true },
       htmlLabels: true,
+      maxTextSize: 50,
     });
     setMermaidReady(true);
   }, []);

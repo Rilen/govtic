@@ -339,6 +339,15 @@ function deduplicateEvents(events: EvolutionEvent[]): EvolutionEvent[] {
   return unique;
 }
 
+function normalizeWhitespace(text: string): string {
+  return text
+    .replace(/\r\n/g, ' ')
+    .replace(/\n/g, ' ')
+    .replace(/\t/g, ' ')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
 function similarity(a: string, b: string): number {
   const wordsA = new Set(a.toLowerCase().split(/\s+/));
   const wordsB = new Set(b.toLowerCase().split(/\s+/));
@@ -354,7 +363,7 @@ function similarity(a: string, b: string): number {
 
 export async function processPdf(buffer: Buffer, filename: string): Promise<ProcessedDocument> {
   const data = await pdfParse(buffer);
-  const fullText = data.text;
+  const fullText = normalizeWhitespace(data.text);
 
   const govticRegex = /GOVTIC/gi;
   const govticPositions: number[] = [];
@@ -401,15 +410,16 @@ export async function processPdf(buffer: Buffer, filename: string): Promise<Proc
 }
 
 export function processExtractedText(fullText: string, filename: string, uploadDate?: Date): ProcessedDocument {
+  const normalizedText = normalizeWhitespace(fullText);
   const govticRegex = /GOVTIC/gi;
   const govticPositions: number[] = [];
   const occurrences: GovticOccurrence[] = [];
   let match;
 
-  while ((match = govticRegex.exec(fullText)) !== null) {
+  while ((match = govticRegex.exec(normalizedText)) !== null) {
     const position = match.index;
     govticPositions.push(position);
-    const context = extractContext(fullText, position);
+    const context = extractContext(normalizedText, position);
     const discipline = classifyContext(context);
     
     occurrences.push({
@@ -420,7 +430,7 @@ export function processExtractedText(fullText: string, filename: string, uploadD
   }
 
   // Extract evolution events
-  const evolutionEvents = extractEvolutionEvents(fullText, govticPositions, uploadDate || new Date());
+  const evolutionEvents = extractEvolutionEvents(normalizedText, govticPositions, uploadDate || new Date());
 
   const disciplineCounts: Record<DataDiscipline, number> = {
     'Análise de Dados': 0,
@@ -437,7 +447,7 @@ export function processExtractedText(fullText: string, filename: string, uploadD
     id: '',
     filename,
     uploadDate: uploadDate || new Date(),
-    fullText,
+    fullText: normalizedText,
     govticCount: occurrences.length,
     occurrences,
     evolutionEvents,
