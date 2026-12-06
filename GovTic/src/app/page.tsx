@@ -1,8 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { RefreshCw, Loader2, AlertTriangle } from 'lucide-react';
-import { StatsCards } from '@/components/StatsCards';
+import { RefreshCw, Loader2, AlertTriangle } from 'lucide-react';import { StatsCards } from '@/components/StatsCards';
 import { DocumentsTable } from '@/components/DocumentsTable';
 import { UploadZone } from '@/components/UploadZone';
 import { Timeline } from '@/components/Timeline';
@@ -93,6 +92,25 @@ export default function Dashboard() {
     await fetchData();
   };
 
+  const handleReprocess = async () => {
+    setTimelineLoading(true);
+    try {
+      const res = await fetch('/api/reprocess', { method: 'POST' });
+      const data = await res.json();
+      if (data.success) {
+        // Refresh timeline data
+        const timelineRes = await fetch('/api/timeline');
+        const timelineData = await timelineRes.json();
+        setTimelineEvents(timelineData.events || []);
+        setMermaidDiagram(timelineData.mermaidDiagram || '');
+      }
+    } catch (err) {
+      console.error('Erro no reprocessamento:', err);
+    } finally {
+      setTimelineLoading(false);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
       <header className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 sticky top-0 z-50">
@@ -174,12 +192,24 @@ export default function Dashboard() {
 
             <section aria-labelledby="timeline-heading">
               <div className="flex items-center justify-between mb-4">
-                <h2 id="timeline-heading" className="text-lg font-semibold text-gray-900 dark:text-white">
-                  Trajetória & Evolução GOVTIC
-                </h2>
-                <span className="text-sm text-gray-500 dark:text-gray-400">
-                  {timelineEvents.length} marco{timelineEvents.length !== 1 ? 's' : ''}
-                </span>
+                <div className="flex items-center gap-2">
+                  <h2 id="timeline-heading" className="text-lg font-semibold text-gray-900 dark:text-white">
+                    Trajetória & Evolução GOVTIC
+                  </h2>
+                  <span className="text-sm text-gray-500 dark:text-gray-400">
+                    {timelineEvents.length} marco{timelineEvents.length !== 1 ? 's' : ''}
+                  </span>
+                </div>
+                <button
+                  onClick={handleReprocess}
+                  disabled={timelineLoading}
+                  className={cn(
+                    'flex items-center gap-2 px-3 py-1.5 text-xs font-medium bg-indigo-50 dark:bg-indigo-900/30 border border-indigo-200 dark:border-indigo-800 rounded-lg text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-colors disabled:opacity-50',
+                  )}
+                >
+                  <RefreshCw className="w-3 h-3" />
+                  {timelineLoading ? 'Reprocessando...' : 'Reprocessar todos'}
+                </button>
               </div>
               <Timeline
                 events={timelineEvents}

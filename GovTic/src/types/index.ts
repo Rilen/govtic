@@ -13,6 +13,8 @@ export type MilestoneType =
   | 'Outro';
 
 export const GOVTIC_ENTITIES = [
+  'GOVTIC',
+  'GovTIC',
   'SUSTI',
   'SUPRODI',
   'COORDI',
@@ -26,6 +28,12 @@ export const GOVTIC_ENTITIES = [
   'NUSTEC',
   'NURLSI',
   'NUDESA',
+  'GEIAPA',
+  'GEAFC',
+  'CMSIC',
+  'CSIRT',
+  'PDTI',
+  'PDTIC',
   'CGTI',
   'Secretaria de Governança e Transformação Digital',
 ] as const;

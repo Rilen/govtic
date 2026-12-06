@@ -1,5 +1,6 @@
 import { neon } from '@neondatabase/serverless';
 import type { ProcessedDocument, GovticOccurrence, DataDiscipline, EvolutionEvent, GovticEntity, MilestoneType } from '@/types';
+import { processExtractedText } from '@/lib/pdf-processor';
 
 const sql = neon(process.env.DATABASE_URL!);
 
@@ -110,6 +111,92 @@ export async function saveDocument(doc: Omit<ProcessedDocument, 'id'>): Promise<
     evolutionEvents: doc.evolutionEvents,
     disciplineCounts: savedDoc.discipline_counts as Record<DataDiscipline, number>,
   };
+}
+
+export async function reprocessDocument(documentId: string): Promise<ProcessedDocument | null> {
+  // Get the existing document with its stored full_text
+  const docs = await sql`
+    SELECT id, filename, upload_date, full_text, govtic_count, discipline_counts
+    FROM documents
+    WHERE id = ${documentId}
+  `;
+
+  if (docs.length === 0) return null;
+
+  const doc = docs[0];
+  const uploadDate = new Date(doc.upload_date);
+
+  // Re-extract events from stored text
+  const processed = processExtractedText(doc.full_text, doc.filename, uploadDate);
+
+  // Delete old occurrences and events for this document
+  await sql`DELETE FROM govtic_occurrences WHERE document_id = ${documentId}`;
+  await sql`DELETE FROM evolution_events WHERE document_id = ${documentId}`;
+
+  // Re-save the document with updated counts
+  const result = await sql`
+    UPDATE documents 
+    SET govtic_count = ${processed.govticCount}, discipline_counts = ${JSON.stringify(processed.disciplineCounts)}
+    WHERE id = ${documentId}
+    RETURNING id, filename, upload_date, full_text, govtic_count, discipline_counts
+  `;
+
+  const savedDoc = result[0];
+  const savedDocId = savedDoc.id;
+
+  // Re-save occurrences
+  if (processed.occurrences.length > 0) {
+    for (const occ of processed.occurrences) {
+      await sql`
+        INSERT INTO govtic_occurrences (document_id, discipline, context, position)
+        VALUES (${savedDocId}, ${occ.discipline}, ${occ.context}, ${occ.position})
+      `;
+    }
+  }
+
+  // Re-save evolution events
+  if (processed.evolutionEvents.length > 0) {
+    for (const event of processed.evolutionEvents) {
+      await sql`
+        INSERT INTO evolution_events (
+          document_id, document_filename, reference_date, extracted_date_text,
+          milestone_type, entities, summary, discipline, context, position
+        )
+        VALUES (
+          ${savedDocId}, ${event.documentFilename}, ${event.referenceDate}, ${event.extractedDateText},
+          ${event.milestoneType}, ${JSON.stringify(event.entities)}, ${event.summary},
+          ${event.discipline}, ${event.context}, ${event.position}
+        )
+      `;
+    }
+  }
+
+  return {
+    id: savedDoc.id,
+    filename: savedDoc.filename,
+    uploadDate: new Date(savedDoc.upload_date),
+    fullText: savedDoc.full_text,
+    govticCount: savedDoc.govtic_count,
+    occurrences: processed.occurrences,
+    evolutionEvents: processed.evolutionEvents,
+    disciplineCounts: savedDoc.discipline_counts as Record<DataDiscipline, number>,
+  };
+}
+
+export async function reprocessAllDocuments(): Promise<{ processed: number; events: number }> {
+  const docs = await sql`
+    SELECT id FROM documents ORDER BY upload_date DESC
+  `;
+
+  let totalEvents = 0;
+  for (const doc of docs) {
+    const result = await reprocessDocument(doc.id);
+    if (result) {
+      totalEvents += result.evolutionEvents.length;
+    }
+  }
+
+  return { processed: docs.length, events: totalEvents };
 }
 
 export async function getDocuments(): Promise<ProcessedDocument[]> {
