@@ -1,44 +1,10 @@
-export type DataDiscipline = 
-  | 'Análise de Dados' 
-  | 'Ciência de Dados' 
-  | 'Arquitetura de Dados' 
-  | 'Engenharia de Dados';
+import type {
+  DataDiscipline,
+  GovticEntity,
+  MilestoneType,
+} from '@/lib/domain';
 
-export type MilestoneType = 
-  | 'Criação/Estruturação' 
-  | 'Normativo/Decreto' 
-  | 'Deliberação/Comitê' 
-  | 'Contratação/Projeto' 
-  | 'Entrega/Infraestrutura' 
-  | 'Outro';
-
-export const GOVTIC_ENTITIES = [
-  'GOVTIC',
-  'GovTIC',
-  'SUSTI',
-  'SUPRODI',
-  'COORDI',
-  'COORTI',
-  'GESSINF',
-  'GEGTFI',
-  'GESTEC',
-  'GETAE',
-  'GESDSA',
-  'NUISER',
-  'NUSTEC',
-  'NURLSI',
-  'NUDESA',
-  'GEIAPA',
-  'GEAFC',
-  'CMSIC',
-  'CSIRT',
-  'PDTI',
-  'PDTIC',
-  'CGTI',
-  'Secretaria de Governança e Transformação Digital',
-] as const;
-
-export type GovticEntity = typeof GOVTIC_ENTITIES[number];
+export type { DataDiscipline, GovticEntity, MilestoneType };
 
 export interface GovticOccurrence {
   discipline: DataDiscipline;

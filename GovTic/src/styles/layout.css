@@ -1,0 +1,144 @@
+/* ==========================================================================
+   GOVTIC - Layout Canônico
+   Estrutura de páginas, header, sidebar, main, cards e seções
+   ========================================================================== */
+
+/* -- Header Institucional -- */
+.govtic-header {
+  @apply sticky top-0 z-50 border-b border-gray-200 dark:border-gray-700;
+  background-color: var(--govtic-bg-primary);
+}
+
+.govtic-header-container {
+  @apply max-w-7xl mx-auto px-4 sm:px-6 lg:px-8;
+}
+
+.govtic-header-inner {
+  @apply flex items-center justify-between h-16;
+}
+
+.govtic-header-brand {
+  @apply flex items-center gap-3;
+}
+
+.govtic-header-brand-icon {
+  @apply w-10 h-10 rounded-lg bg-gradient-to-br from-indigo-600 to-purple-600 flex items-center justify-center;
+}
+
+.govtic-header-brand-text h1 {
+  @apply text-xl font-bold text-gray-900 dark:text-white;
+}
+.govtic-header-brand-text p {
+  @apply text-xs text-gray-500 dark:text-gray-400;
+}
+
+.govtic-header-actions {
+  @apply flex items-center gap-2;
+}
+
+/* -- Main Content -- */
+.govtic-main {
+  @apply max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8;
+}
+
+/* -- Sidebar -- */
+.govtic-sidebar {
+  @apply space-y-6;
+}
+
+/* -- Section Header Pattern -- */
+.govtic-section-header {
+  @apply mb-4;
+}
+.govtic-section-header h2 {
+  @apply text-lg font-semibold text-gray-900 dark:text-white;
+}
+.govtic-section-header-actions {
+  @apply flex items-center gap-2;
+}
+
+/* -- Card Base -- */
+.govtic-card {
+  @apply rounded-xl border border-gray-100 dark:border-gray-700 bg-white dark:bg-gray-800 overflow-hidden;
+}
+.govtic-card-header {
+  @apply p-4 border-b border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-gray-700/50;
+}
+.govtic-card-header h3 {
+  @apply text-sm font-semibold text-gray-900 dark:text-white mb-3;
+}
+.govtic-card-body {
+  @apply p-4;
+}
+.govtic-card-footer {
+  @apply p-4 border-t border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50;
+}
+
+/* -- Empty State Pattern -- */
+.govtic-empty-state {
+  @apply text-center py-12;
+}
+.govtic-empty-state-icon {
+  @apply w-12 h-12 text-gray-300 dark:text-gray-600 mx-auto mb-4;
+}
+.govtic-empty-state-title {
+  @apply text-lg font-medium text-gray-900 dark:text-white mb-1;
+}
+.govtic-empty-state-desc {
+  @apply text-gray-500 dark:text-gray-400;
+}
+
+/* -- KPI Card Pattern -- */
+.govtic-kpi-card {
+  @apply rounded-xl p-5 transition-all duration-200 hover:shadow-md;
+  background-color: var(--govtic-bg-primary);
+  border: 1px solid var(--govtic-border);
+}
+.govtic-kpi-card:hover {
+  box-shadow: var(--govtic-shadow-md);
+}
+.govtic-kpi-card-header {
+  @apply flex items-start justify-between;
+}
+.govtic-kpi-card-title {
+  @apply text-sm font-medium text-gray-500 dark:text-gray-400 mb-1;
+}
+.govtic-kpi-card-value {
+  @apply text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white;
+}
+.govtic-kpi-card-icon {
+  @apply p-3 rounded-lg;
+}
+
+/* -- Alert Pattern -- */
+.govtic-alert {
+  @apply rounded-lg p-4 flex items-center gap-3;
+}
+.govtic-alert-icon {
+  @apply flex-shrink-0 w-5 h-5;
+}
+.govtic-alert-message {
+  @apply flex-1;
+}
+.govtic-alert-title {
+  @apply text-sm font-medium;
+}
+.govtic-alert-action {
+  @apply ml-auto;
+}
+
+/* -- Section Divider Pattern -- */
+.govtic-section-divider {
+  @apply space-y-6;
+}
+
+/* -- Loader Pattern -- */
+.govtic-loader {
+  @apply flex items-center gap-3 p-4;
+}
+.govtic-loader-icon {
+  @apply w-5 h-5 text-primary animate-spin;
+}
+.govtic-loader-text {
+  @apply text-sm text-gray-700 dark:text-gray-300;
+}

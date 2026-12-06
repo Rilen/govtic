@@ -1,0 +1,71 @@
+/* ==========================================================================
+   GOVTIC - Mermaid Viewport Canônico
+   Estilos para o container do diagrama Mermaid com Zoom & Pan
+   ========================================================================== */
+
+.govtic-mermaid-viewport {
+  @apply w-full min-h-[400px] bg-white dark:bg-gray-900 rounded-lg border border-gray-200 dark:border-gray-700 p-4 overflow-auto;
+  touch-action: none;
+}
+
+.govtic-mermaid-wrapper {
+  position: relative;
+  transform-origin: 0 0;
+  min-height: 400px;
+  /* Transforms applied via JS/Custom Properties --pan-x, --pan-y, --zoom */
+}
+
+.govtic-mermaid-svg-container {
+  position: relative;
+  min-height: 400px;
+}
+
+/* -- Zoom/Pan Controls -- */
+.govtic-mermaid-controls {
+  @apply flex items-center gap-1;
+}
+.govtic-mermaid-zoom-btn {
+  @apply w-6 h-6 text-xs font-medium bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 rounded hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors;
+}
+.govtic-mermaid-zoom-percent {
+  @apply ml-2 text-xs text-gray-400 dark:text-gray-500;
+}
+.govtic-mermaid-toggle-btn {
+  @apply text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline;
+}
+
+/* -- Mermaid Rendering Overlay -- */
+.govtic-mermaid-rendering {
+  @apply absolute inset-0 flex items-center justify-center bg-white/80 dark:bg-gray-900/80 z-10;
+}
+.govtic-mermaid-rendering-content {
+  @apply text-center;
+}
+.govtic-mermaid-rendering-icon {
+  @apply w-8 h-8 text-primary animate-spin mb-2;
+}
+.govtic-mermaid-rendering-text {
+  @apply text-gray-600 dark:text-gray-300 text-sm;
+}
+
+/* -- Empty State -- */
+.govtic-mermaid-empty {
+  @apply flex flex-col items-center justify-center h-full p-8;
+}
+.govtic-mermaid-empty-icon {
+  @apply w-12 h-12 text-gray-300 dark:text-gray-600 mb-4;
+}
+.govtic-mermaid-empty-title {
+  @apply text-gray-900 dark:text-white font-medium mb-2;
+}
+.govtic-mermaid-empty-desc {
+  @apply text-gray-500 dark:text-gray-400 text-sm max-w-xs text-center;
+}
+
+/* -- Error State -- */
+.govtic-mermaid-error {
+  @apply text-center text-gray-500 dark:text-gray-400 py-8 border border-dashed border-gray-300 dark:border-gray-600 rounded-lg p-4;
+}
+.govtic-mermaid-error-code {
+  @apply text-xs text-gray-400 mt-2 overflow-x-auto;
+}

@@ -1,0 +1,9 @@
+/* ==========================================================================
+   GOVTIC - CSS Canônico (Entry Point)
+   Importa todos os arquivos de estilo do design system institucional
+   ========================================================================== */
+
+@import "./tokens.css";
+@import "./layout.css";
+@import "./components.css";
+@import "./mermaid.css";

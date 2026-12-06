@@ -4,25 +4,26 @@ import { useState } from 'react';
 import { Search, Filter, X, ChevronDown, FileText, Hash, Trash2, AlertTriangle } from 'lucide-react';
 import { cn, formatDate } from '@/lib/utils';
 import type { ProcessedDocument, DataDiscipline } from '@/types';
+import { DISCIPLINES } from '@/lib/domain';
+
+const DISCIPLINE_COLORS: Record<DataDiscipline, string> = {
+  'Análise de Dados': 'govtic-badge-disciplina-analise',
+  'Ciência de Dados': 'govtic-badge-disciplina-ciencia',
+  'Arquitetura de Dados': 'govtic-badge-disciplina-arquitetura',
+  'Engenharia de Dados': 'govtic-badge-disciplina-engenharia',
+};
+
+const DISCIPLINE_BORDER_COLORS: Record<DataDiscipline, string> = {
+  'Análise de Dados': 'govtic-badge-disciplina-border-analise',
+  'Ciência de Dados': 'govtic-badge-disciplina-border-ciencia',
+  'Arquitetura de Dados': 'govtic-badge-disciplina-border-arquitetura',
+  'Engenharia de Dados': 'govtic-badge-disciplina-border-engenharia',
+};
 
 interface DocumentsTableProps {
   documents: ProcessedDocument[];
   onDelete?: (id: string) => Promise<void>;
 }
-
-const DISCIPLINE_COLORS: Record<DataDiscipline, string> = {
-  'Análise de Dados': 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300',
-  'Ciência de Dados': 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300',
-  'Arquitetura de Dados': 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300',
-  'Engenharia de Dados': 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300',
-};
-
-const DISCIPLINES: DataDiscipline[] = [
-  'Análise de Dados',
-  'Ciência de Dados',
-  'Arquitetura de Dados',
-  'Engenharia de Dados',
-];
 
 export function DocumentsTable({ documents, onDelete }: DocumentsTableProps) {
   const [searchTerm, setSearchTerm] = useState('');
@@ -34,7 +35,7 @@ export function DocumentsTable({ documents, onDelete }: DocumentsTableProps) {
   const filteredDocuments = documents.filter(doc => {
     const matchesSearch = doc.filename.toLowerCase().includes(searchTerm.toLowerCase()) ||
       doc.fullText.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesDiscipline = selectedDiscipline === 'all' || 
+    const matchesDiscipline = selectedDiscipline === 'all' ||
       doc.occurrences.some(occ => occ.discipline === selectedDiscipline);
     return matchesSearch && matchesDiscipline;
   });
@@ -64,12 +65,12 @@ export function DocumentsTable({ documents, onDelete }: DocumentsTableProps) {
 
   if (documents.length === 0) {
     return (
-      <div className="text-center py-12">
-        <FileText className="w-12 h-12 text-gray-300 dark:text-gray-600 mx-auto mb-4" />
-        <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-1">
-          Nenhum documento processado
-        </h3>
-        <p className="text-gray-500 dark:text-gray-400">
+      <div className="govtic-empty-state">
+        <div className="govtic-empty-state-icon">
+          <FileText className="w-12 h-12 text-gray-300 dark:text-gray-600" />
+        </div>
+        <h3 className="govtic-empty-state-title">Nenhum documento processado</h3>
+        <p className="govtic-empty-state-desc">
           Faça upload de um PDF contendo o termo GOVTIC para começar
         </p>
       </div>
@@ -77,25 +78,25 @@ export function DocumentsTable({ documents, onDelete }: DocumentsTableProps) {
   }
 
   return (
-    <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 overflow-hidden">
-      <div className="p-4 border-b border-gray-100 dark:border-gray-700">
+    <div className="govtic-card">
+      <div className="govtic-card-header">
         <div className="flex flex-col sm:flex-row gap-4">
           <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+            <Search className="govtic-search-icon" />
             <input
               type="text"
               placeholder="Buscar por nome do arquivo ou conteúdo..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 border border-gray-200 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-primary"
+              className="govtic-search-input"
             />
           </div>
           <div className="relative">
-            <Filter className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+            <Filter className="govtic-search-icon" />
             <select
               value={selectedDiscipline}
               onChange={(e) => setSelectedDiscipline(e.target.value as DataDiscipline | 'all')}
-              className="pl-10 pr-10 py-2 border border-gray-200 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary appearance-none"
+              className="govtic-select"
             >
               <option value="all">Todas as áreas</option>
               {DISCIPLINES.map(d => (
@@ -106,39 +107,29 @@ export function DocumentsTable({ documents, onDelete }: DocumentsTableProps) {
         </div>
       </div>
 
-      <div className="overflow-x-auto">
-        <table className="w-full">
-          <thead className="bg-gray-50 dark:bg-gray-700/50">
+      <div className="govtic-table">
+        <table className="govtic-table-table">
+          <thead className="govtic-table-thead">
             <tr>
-              <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                Documento
-              </th>
-              <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                Data
-              </th>
-              <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                GOVTIC
-              </th>
-              <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                Áreas
-              </th>
-              <th className="px-4 py-3 text-right text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                Ações
-              </th>
+              <th className="govtic-table-th">Documento</th>
+              <th className="govtic-table-th">Data</th>
+              <th className="govtic-table-th">GOVTIC</th>
+              <th className="govtic-table-th">Áreas</th>
+              <th className="govtic-table-th govtic-table-cell-right">Ações</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
+          <tbody className="govtic-table-tbody">
             {filteredDocuments.map(doc => (
               <>
                 <tr
                   key={doc.id}
                   onClick={() => toggleRow(doc.id)}
                   className={cn(
-                    'cursor-pointer transition-colors hover:bg-gray-50 dark:hover:bg-gray-700/50',
-                    expandedRow === doc.id && 'bg-gray-50 dark:bg-gray-700/50'
+                    'govtic-table-row',
+                    expandedRow === doc.id && 'govtic-table-row.expanded'
                   )}
                 >
-                  <td className="px-4 py-3">
+                  <td className="govtic-table-cell">
                     <div className="flex items-center gap-3">
                       <FileText className="w-5 h-5 text-gray-400" />
                       <div>
@@ -151,22 +142,22 @@ export function DocumentsTable({ documents, onDelete }: DocumentsTableProps) {
                       </div>
                     </div>
                   </td>
-                  <td className="px-4 py-3 text-gray-600 dark:text-gray-300 whitespace-nowrap">
+                  <td className="govtic-table-cell text-gray-600 dark:text-gray-300 whitespace-nowrap">
                     {formatDate(doc.uploadDate)}
                   </td>
-                  <td className="px-4 py-3">
-                    <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-300 text-sm font-medium">
+                  <td className="govtic-table-cell">
+                    <span className="govtic-badge-count">
                       <Hash className="w-3.5 h-3.5" />
                       {doc.govticCount}
                     </span>
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="govtic-table-cell">
                     <div className="flex flex-wrap gap-1">
                       {getDisciplineCounts(doc).map(({ discipline, count }) => (
                         <span
                           key={discipline}
                           className={cn(
-                            'inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium',
+                            'govtic-badge-disciplina',
                             DISCIPLINE_COLORS[discipline]
                           )}
                         >
@@ -174,17 +165,17 @@ export function DocumentsTable({ documents, onDelete }: DocumentsTableProps) {
                         </span>
                       ))}
                       {Object.values(doc.disciplineCounts).every(c => c === 0) && (
-                        <span className="px-2 py-1 rounded-full text-xs text-gray-500 bg-gray-100 dark:bg-gray-700">
+                        <span className="govtic-badge-sem-classificacao">
                           Sem classificação
                         </span>
                       )}
                     </div>
                   </td>
-                  <td className="px-4 py-3 text-right">
+                  <td className="govtic-table-cell govtic-table-cell-right">
                     <div className="flex items-center gap-1">
                       <ChevronDown
                         className={cn(
-                          'w-5 h-5 text-gray-400 cursor-pointer hover:text-gray-600 dark:hover:text-gray-300 transition-transform',
+                          'w-5 h-5 text-gray-400 cursor-pointer hover:text-gray-600 dark:hover:text-gray-300 transition-colors',
                           expandedRow === doc.id && 'rotate-180'
                         )}
                       />
@@ -198,7 +189,7 @@ export function DocumentsTable({ documents, onDelete }: DocumentsTableProps) {
                             e.stopPropagation();
                             handleDelete(doc.id);
                           }}
-                          className="w-5 h-5 text-gray-400 hover:text-red-500 dark:hover:text-red-400 transition-colors"
+                          className="govtic-btn govtic-btn-ghost text-gray-400 hover:text-red-500 dark:hover:text-red-400"
                           title="Excluir documento"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -228,7 +219,7 @@ export function DocumentsTable({ documents, onDelete }: DocumentsTableProps) {
                               e.stopPropagation();
                               setDeleteConfirmId(null);
                             }}
-                            className="px-4 py-2 text-xs font-medium text-gray-600 dark:text-gray-300 bg-gray-100 dark:bg-gray-700 rounded hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors"
+                            className="govtic-btn govtic-btn-ghost text-gray-600 dark:text-gray-300 bg-gray-100 dark:bg-gray-700 rounded hover:bg-gray-200 dark:hover:bg-gray-600"
                           >
                             Cancelar
                           </button>
@@ -239,7 +230,7 @@ export function DocumentsTable({ documents, onDelete }: DocumentsTableProps) {
                               handleDelete(doc.id);
                             }}
                             disabled={deletingId === doc.id}
-                            className="px-4 py-2 text-xs font-medium text-white bg-red-600 dark:bg-red-700 rounded hover:bg-red-700 dark:hover:bg-red-600 transition-colors disabled:opacity-50"
+                            className="govtic-btn govtic-btn-danger"
                           >
                             {deletingId === doc.id ? 'Excluindo...' : 'Confirmar'}
                           </button>
@@ -254,22 +245,23 @@ export function DocumentsTable({ documents, onDelete }: DocumentsTableProps) {
                       <div className="space-y-3">
                         {doc.occurrences.length > 0 ? (
                           doc.occurrences.map((occ, index) => (
-                            <div
-                              key={index}
-                              className={cn(
-                                'p-3 rounded-lg border-l-4',
-                                DISCIPLINE_COLORS[occ.discipline].replace('bg-', 'bg-').replace('text-', 'border-')
-                              )}
-                            >
-                              <div className="flex items-start gap-2">
-                                <span className={cn(
-                                  'px-2 py-0.5 rounded text-xs font-medium uppercase',
-                                  DISCIPLINE_COLORS[occ.discipline]
-                                )}>
+                              <div
+                                key={index}
+                                className={cn(
+                                  'govtic-occurrence-card',
+                                  DISCIPLINE_BORDER_COLORS[occ.discipline]
+                                )}
+                              >
+                              <div className="govtic-occurrence-header">
+                                <span
+                                  className={cn(
+                                    'px-2 py-0.5 rounded text-xs font-medium uppercase',
+                                    DISCIPLINE_COLORS[occ.discipline]
+                                  )}
+                                >
                                   {occ.discipline}
                                 </span>
                                 <div className="flex-1">
-                                  {/* Formatar linhas com pipe (tabelas) de forma legível */}
                                   {occ.context.includes('|') ? (
                                     <div className="text-sm text-gray-700 dark:text-gray-300 font-mono whitespace-pre-line">
                                       {occ.context.split('\n').map((line, li) => (
@@ -312,9 +304,9 @@ export function DocumentsTable({ documents, onDelete }: DocumentsTableProps) {
       </div>
 
       {filteredDocuments.length === 0 && documents.length > 0 && (
-        <div className="p-8 text-center">
-          <X className="w-12 h-12 text-gray-300 dark:text-gray-600 mx-auto mb-4" />
-          <p className="text-gray-500 dark:text-gray-400">
+        <div className="govtic-empty-state">
+          <X className="govtic-empty-state-icon" />
+          <p className="govtic-empty-state-desc">
             Nenhum documento encontrado com os filtros atuais
           </p>
         </div>

@@ -5,6 +5,9 @@ import { useDropzone } from 'react-dropzone';
 import { FileText, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { ProcessedDocument, UploadResponse, UploadRequest } from '@/types';
+import {
+  extractTextFromPdf,
+} from '@/lib/client-pdf-extractor';
 
 interface UploadZoneProps {
   onUploadComplete?: (docs: ProcessedDocument[]) => void;
@@ -12,198 +15,6 @@ interface UploadZoneProps {
 }
 
 const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50 MB client-side limit
-const GOVTIC_REGEX = /GOVTIC/gi;
-
-// Dynamically import pdfjs-dist to avoid webpack worker issues
-async function loadPdfJs() {
-  const pdfjsLib = await import('pdfjs-dist/legacy/build/pdf.mjs');
-  // Serve worker locally to avoid CDN 404 errors
-  pdfjsLib.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs';
-  return pdfjsLib;
-}
-
-function normalizeWhitespace(text: string): string {
-  return text
-    .replace(/\r\n/g, ' ')
-    .replace(/\t/g, ' ')
-    .replace(/\s{2,}/g, ' ')
-    .trim();
-}
-
-// Remove cabeçalho/rodapé repetitivo do Jornal Oficial (ex.: "Ed. n.º XXXX ... Jornal Oficial Município de Rio das Ostras")
-function removePageHeaderFooter(text: string): string {
-  return text.replace(
-    /Ed\.\s*n\.º\s*\d+[^\n]*Jornal Oficial[^\n]*[\n\r]+/gi,
-    ''
-  );
-}
-
-// Junta janelas sobrepostas ou próximas (gap < 600 chars) em um único bloco
-function mergeWindows(windows: Array<{ start: number; end: number }>, gapThreshold = 600): Array<{ start: number; end: number }> {
-  if (windows.length === 0) return [];
-  windows.sort((a, b) => a.start - b.start);
-  const merged: Array<{ start: number; end: number }> = [{ ...windows[0] }];
-  for (let i = 1; i < windows.length; i++) {
-    const last = merged[merged.length - 1];
-    if (windows[i].start - last.end <= gapThreshold) {
-      last.end = Math.max(last.end, windows[i].end);
-    } else {
-      merged.push({ ...windows[i] });
-    }
-  }
-  return merged;
-}
-
-function extractGovticWindows(text: string, windowSize = 300): string {
-  const cleanedText = removePageHeaderFooter(text);
-  const govticRegex = /GOVTIC/gi;
-  const windows: Array<{ start: number; end: number }> = [];
-  let match;
-
-  while ((match = govticRegex.exec(cleanedText)) !== null) {
-    const start = Math.max(0, match.index - windowSize);
-    const end = Math.min(cleanedText.length, match.index + windowSize);
-    windows.push({ start, end });
-  }
-
-  if (windows.length === 0) return '';
-
-  const merged = mergeWindows(windows, 600);
-
-  const blocks: string[] = [];
-  for (const { start, end } of merged) {
-    let block = cleanedText.slice(start, end).trim();
-    // Expandir até fronteira de palavra/frase mais próxima
-    const spaceBefore = block.lastIndexOf(' ', Math.min(50, block.length));
-    if (spaceBefore > 0 && spaceBefore < block.length - 10) {
-      block = block.slice(spaceBefore + 1);
-    }
-    const spaceAfter = block.indexOf(' ', Math.max(block.length - 50, 0));
-    if (spaceAfter > 0) {
-      block = block.slice(0, spaceAfter);
-    }
-    blocks.push(block);
-  }
-
-  return blocks.join('\n\n---\n\n');
-}
-
-interface TextItem {
-  str: string;
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
-
-function sortTextItemsByPosition(items: TextItem[], pageWidth: number): string {
-  // Agrupar itens por linha (tolerância vertical de 3px)
-  const rows: TextItem[][] = [];
-  const rowTolerance = 3;
-
-  for (const item of items) {
-    let placed = false;
-    for (const row of rows) {
-      const rowY = row[0].y;
-      if (Math.abs(item.y - rowY) <= rowTolerance) {
-        row.push(item);
-        placed = true;
-        break;
-      }
-    }
-    if (!placed) {
-      rows.push([item]);
-    }
-  }
-
-  // Ordenar linhas por y (topo para baixo)
-  rows.sort((a, b) => a[0].y - b[0].y);
-
-  // Detectar layout de 2 colunas
-  const midX = pageWidth * 0.48;
-  const leftColItems: TextItem[] = [];
-  const rightColItems: TextItem[] = [];
-  const fullWidthItems: TextItem[] = [];
-
-  for (const row of rows) {
-    const rowItems = [...row].sort((a, b) => a.x - b.x);
-    const leftItems = rowItems.filter(it => it.x < midX);
-    const rightItems = rowItems.filter(it => it.x >= midX);
-
-    // Se a linha tem itens em ambas as metades significativas, é 2 colunas
-    if (leftItems.length > 0 && rightItems.length > 0) {
-      leftColItems.push(...leftItems);
-      rightColItems.push(...rightItems);
-    } else {
-      fullWidthItems.push(...rowItems);
-    }
-  }
-
-  const isTwoColumns = leftColItems.length > 0 && rightColItems.length > 0 &&
-    leftColItems.length > fullWidthItems.length * 0.5;
-
-  let orderedItems: TextItem[] = [];
-
-  if (isTwoColumns) {
-    // Ler coluna esquerda de cima para baixo, depois coluna direita
-    orderedItems = [...leftColItems.sort((a, b) => a.y - b.y || a.x - b.x),
-                    ...rightColItems.sort((a, b) => a.y - b.y || a.x - b.x)];
-  } else {
-    // Leitura normal linha a linha
-    orderedItems = fullWidthItems.sort((a, b) => a.y - b.y || a.x - b.x);
-  }
-
-  return orderedItems.map(it => it.str).join(' ');
-}
-
-function deshifenizar(text: string): string {
-  // Junta palavras divididas por hífen no fim de linha (ex.: "publi-\nco" -> "publico")
-  return text.replace(/-\s+/g, '');
-}
-
-async function extractTextFromPdf(file: File, onProgress?: (progress: { page: number; total: number; govticCount: number }) => void): Promise<{ fullText: string; govticCount: number; govticWindows: string }> {
-  const pdfjsLib = await loadPdfJs();
-  const arrayBuffer = await file.arrayBuffer();
-  const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
-  const totalPages = pdf.numPages;
-
-  let fullText = '';
-  let govticCount = 0;
-
-  for (let pageNum = 1; pageNum <= totalPages; pageNum++) {
-    const page = await pdf.getPage(pageNum);
-    const viewport = page.getViewport({ scale: 1 });
-    const pageWidth = viewport.width;
-    const textContent = await page.getTextContent();
-    const items = textContent.items as unknown as TextItem[];
-
-    const pageText = sortTextItemsByPosition(items, pageWidth);
-
-    if (pageText.trim()) {
-      fullText += pageText + '\n';
-
-      const regex = new RegExp(GOVTIC_REGEX);
-      while (regex.exec(pageText) !== null) {
-        govticCount++;
-
-        if (onProgress) {
-          onProgress({ page: pageNum, total: totalPages, govticCount });
-        }
-      }
-    }
-  }
-
-  const normalizedText = normalizeWhitespace(fullText);
-  const deshifenizedText = deshifenizar(normalizedText);
-  // Extrair janelas de contexto do texto bruto (preservando quebras de linha)
-  const govticWindows = extractGovticWindows(fullText);
-
-  return {
-    fullText: deshifenizedText,
-    govticCount,
-    govticWindows,
-  };
-}
 
 interface UploadProgress {
   file: File;
@@ -345,8 +156,7 @@ export function UploadZone({ onUploadComplete, disabled = false }: UploadZonePro
     <div
       {...getRootProps()}
       className={cn(
-        'relative border-2 border-dashed rounded-xl p-8 text-center transition-all duration-200',
-        'bg-gray-50 dark:bg-gray-800',
+        'govtic-upload-zone',
         isDragActive && 'border-primary bg-primary/5',
         isProcessing && 'opacity-80 pointer-events-none',
         disabled && 'opacity-50 cursor-not-allowed'
@@ -368,7 +178,7 @@ export function UploadZone({ onUploadComplete, disabled = false }: UploadZonePro
 
       <div className="space-y-4">
         <div className={cn(
-          'inline-flex items-center justify-center w-16 h-16 rounded-full mx-auto transition-colors',
+          'govtic-upload-zone-icon',
           isProcessing ? 'animate-spin text-primary' : 'text-gray-400 bg-gray-100 dark:bg-gray-700'
         )}>
           <Loader2 className={cn('w-8 h-8', isProcessing && 'animate-spin')} />
@@ -376,7 +186,7 @@ export function UploadZone({ onUploadComplete, disabled = false }: UploadZonePro
 
         <div className="space-y-2">
           <p className={cn(
-            'text-lg font-medium',
+            'govtic-upload-zone-message',
             isProcessing ? 'text-primary' : 'text-gray-700 dark:text-gray-300'
           )}>
             {isProcessing ? 'Processando arquivos...' : 'Arraste PDFs aqui ou clique para selecionar'}
@@ -393,7 +203,7 @@ export function UploadZone({ onUploadComplete, disabled = false }: UploadZonePro
           )}
 
           {totalCount > 0 && !isProcessing && (
-            <div className="flex items-center justify-between px-4 py-2 bg-gray-100 dark:bg-gray-700 rounded-lg text-sm">
+            <div className="govtic-upload-summary">
               <span className="text-gray-600 dark:text-gray-400">{totalCount} arquivo{totalCount !== 1 ? 's' : ''}</span>
               <span className="text-green-600 dark:text-green-400 font-medium">{completedCount} enviado{completedCount !== 1 ? 's' : ''}</span>
               {errorCount > 0 && (
