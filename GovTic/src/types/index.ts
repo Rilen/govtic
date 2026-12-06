@@ -88,6 +88,13 @@ export interface UploadResponse {
   error?: string;
 }
 
+export interface UploadRequest {
+  fileName: string;
+  fileSize: number;
+  totalPages: number;
+  extractedText: string;
+}
+
 export interface DocumentsResponse {
   documents: ProcessedDocument[];
   stats: DashboardStats;

@@ -1,12 +1,35 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { processPdf, validatePdfFile } from '@/lib/pdf-processor';
+import { processPdf, validatePdfFile, processExtractedText } from '@/lib/pdf-processor';
 import { saveDocument, initDatabase } from '@/lib/db';
-import type { UploadResponse } from '@/types';
+import type { UploadResponse, UploadRequest } from '@/types';
 
 export async function POST(request: NextRequest): Promise<NextResponse<UploadResponse>> {
   try {
     await initDatabase();
 
+    const contentType = request.headers.get('content-type') || '';
+
+    // Handle JSON payload (client-side PDF extraction for large files)
+    if (contentType.includes('application/json')) {
+      const body: UploadRequest = await request.json();
+
+      if (!body.extractedText || !body.fileName) {
+        return NextResponse.json(
+          { success: false, error: 'Campos obrigatórios ausentes: fileName e extractedText' },
+          { status: 400 }
+        );
+      }
+
+      const processedDoc = processExtractedText(body.extractedText, body.fileName);
+      const savedDoc = await saveDocument(processedDoc);
+
+      return NextResponse.json({
+        success: true,
+        document: savedDoc,
+      });
+    }
+
+    // Handle multipart/form-data (traditional file upload for small PDFs)
     const formData = await request.formData();
     const file = formData.get('file') as File | null;
 
@@ -36,7 +59,7 @@ export async function POST(request: NextRequest): Promise<NextResponse<UploadRes
   } catch (error) {
     console.error('Erro no upload:', error);
     return NextResponse.json(
-      { success: false, error: 'Erro interno do servidor ao processar o PDF' },
+      { success: false, error: 'Erro interno do servidor ao processar o upload' },
       { status: 500 }
     );
   }
