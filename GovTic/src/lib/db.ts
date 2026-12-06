@@ -1,0 +1,296 @@
+import { neon } from '@neondatabase/serverless';
+import type { ProcessedDocument, GovticOccurrence, DataDiscipline, EvolutionEvent, GovticEntity, MilestoneType } from '@/types';
+
+const sql = neon(process.env.DATABASE_URL!);
+
+export async function initDatabase() {
+  await sql`
+    CREATE TABLE IF NOT EXISTS documents (
+      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      filename TEXT NOT NULL,
+      upload_date TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      full_text TEXT NOT NULL,
+      govtic_count INTEGER NOT NULL DEFAULT 0,
+      discipline_counts JSONB NOT NULL DEFAULT '{}'
+    )
+  `;
+
+  await sql`
+    CREATE TABLE IF NOT EXISTS govtic_occurrences (
+      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      document_id UUID NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+      discipline TEXT NOT NULL,
+      context TEXT NOT NULL,
+      position INTEGER NOT NULL
+    )
+  `;
+
+  await sql`
+    CREATE TABLE IF NOT EXISTS evolution_events (
+      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      document_id UUID NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+      document_filename TEXT NOT NULL,
+      reference_date TEXT NOT NULL,
+      extracted_date_text TEXT NOT NULL,
+      milestone_type TEXT NOT NULL,
+      entities JSONB NOT NULL DEFAULT '[]',
+      summary TEXT NOT NULL,
+      discipline TEXT NOT NULL,
+      context TEXT NOT NULL,
+      position INTEGER NOT NULL
+    )
+  `;
+
+  await sql`
+    CREATE INDEX IF NOT EXISTS idx_occurrences_document_id ON govtic_occurrences(document_id)
+  `;
+
+  await sql`
+    CREATE INDEX IF NOT EXISTS idx_documents_upload_date ON documents(upload_date DESC)
+  `;
+
+  await sql`
+    CREATE INDEX IF NOT EXISTS idx_evolution_events_document_id ON evolution_events(document_id)
+  `;
+
+  await sql`
+    CREATE INDEX IF NOT EXISTS idx_evolution_events_reference_date ON evolution_events(reference_date)
+  `;
+}
+
+export async function saveDocument(doc: Omit<ProcessedDocument, 'id'>): Promise<ProcessedDocument> {
+  const result = await sql`
+    INSERT INTO documents (filename, upload_date, full_text, govtic_count, discipline_counts)
+    VALUES (${doc.filename}, ${doc.uploadDate}, ${doc.fullText}, ${doc.govticCount}, ${JSON.stringify(doc.disciplineCounts)})
+    RETURNING id, filename, upload_date, full_text, govtic_count, discipline_counts
+  `;
+
+  const savedDoc = result[0];
+  const documentId = savedDoc.id;
+
+  if (doc.occurrences.length > 0) {
+    const values = doc.occurrences.map(occ => [
+      documentId,
+      occ.discipline,
+      occ.context,
+      occ.position,
+    ]);
+    
+    for (const [docId, discipline, context, position] of values) {
+      await sql`
+        INSERT INTO govtic_occurrences (document_id, discipline, context, position)
+        VALUES (${docId}, ${discipline}, ${context}, ${position})
+      `;
+    }
+  }
+
+  if (doc.evolutionEvents.length > 0) {
+    for (const event of doc.evolutionEvents) {
+      await sql`
+        INSERT INTO evolution_events (
+          document_id, document_filename, reference_date, extracted_date_text,
+          milestone_type, entities, summary, discipline, context, position
+        )
+        VALUES (
+          ${documentId}, ${event.documentFilename}, ${event.referenceDate}, ${event.extractedDateText},
+          ${event.milestoneType}, ${JSON.stringify(event.entities)}, ${event.summary},
+          ${event.discipline}, ${event.context}, ${event.position}
+        )
+      `;
+    }
+  }
+
+  return {
+    id: savedDoc.id,
+    filename: savedDoc.filename,
+    uploadDate: new Date(savedDoc.upload_date),
+    fullText: savedDoc.full_text,
+    govticCount: savedDoc.govtic_count,
+    occurrences: doc.occurrences,
+    evolutionEvents: doc.evolutionEvents,
+    disciplineCounts: savedDoc.discipline_counts as Record<DataDiscipline, number>,
+  };
+}
+
+export async function getDocuments(): Promise<ProcessedDocument[]> {
+  const docs = await sql`
+    SELECT id, filename, upload_date, full_text, govtic_count, discipline_counts
+    FROM documents
+    ORDER BY upload_date DESC
+  `;
+
+  const occurrences = await sql`
+    SELECT document_id, discipline, context, position
+    FROM govtic_occurrences
+    ORDER BY document_id, position
+  `;
+
+  const evolutionEvents = await sql`
+    SELECT id, document_id, document_filename, reference_date, extracted_date_text,
+           milestone_type, entities, summary, discipline, context, position
+    FROM evolution_events
+    ORDER BY reference_date ASC, document_id, position
+  `;
+
+  const occByDoc = new Map<string, GovticOccurrence[]>();
+  for (const occ of occurrences) {
+    if (!occByDoc.has(occ.document_id)) {
+      occByDoc.set(occ.document_id, []);
+    }
+    occByDoc.get(occ.document_id)!.push({
+      discipline: occ.discipline as DataDiscipline,
+      context: occ.context,
+      position: occ.position,
+    });
+  }
+
+  const eventsByDoc = new Map<string, EvolutionEvent[]>();
+  for (const event of evolutionEvents) {
+    if (!eventsByDoc.has(event.document_id)) {
+      eventsByDoc.set(event.document_id, []);
+    }
+    eventsByDoc.get(event.document_id)!.push({
+      id: event.id,
+      documentId: event.document_id,
+      documentFilename: event.document_filename,
+      referenceDate: event.reference_date,
+      extractedDateText: event.extracted_date_text,
+      milestoneType: event.milestone_type as MilestoneType,
+      entities: event.entities as GovticEntity[],
+      summary: event.summary,
+      discipline: event.discipline as DataDiscipline,
+      context: event.context,
+      position: event.position,
+    });
+  }
+
+  return docs.map(doc => ({
+    id: doc.id,
+    filename: doc.filename,
+    uploadDate: new Date(doc.upload_date),
+    fullText: doc.full_text,
+    govticCount: doc.govtic_count,
+    occurrences: occByDoc.get(doc.id) || [],
+    evolutionEvents: eventsByDoc.get(doc.id) || [],
+    disciplineCounts: doc.discipline_counts as Record<DataDiscipline, number>,
+  }));
+}
+
+export async function getTimelineData(): Promise<{ events: EvolutionEvent[]; mermaidDiagram: string }> {
+  const events = await sql`
+    SELECT id, document_id, document_filename, reference_date, extracted_date_text,
+           milestone_type, entities, summary, discipline, context, position
+    FROM evolution_events
+    ORDER BY reference_date ASC, document_id, position
+  `;
+
+  const evolutionEvents: EvolutionEvent[] = events.map(event => ({
+    id: event.id,
+    documentId: event.document_id,
+    documentFilename: event.document_filename,
+    referenceDate: event.reference_date,
+    extractedDateText: event.extracted_date_text,
+    milestoneType: event.milestone_type as MilestoneType,
+    entities: event.entities as GovticEntity[],
+    summary: event.summary,
+    discipline: event.discipline as DataDiscipline,
+    context: event.context,
+    position: event.position,
+  }));
+
+  const mermaidDiagram = generateMermaidDiagram(evolutionEvents);
+
+  return { events: evolutionEvents, mermaidDiagram };
+}
+
+function generateMermaidDiagram(events: EvolutionEvent[]): string {
+  if (events.length === 0) {
+    return `timeline
+    title Evolução GOVTIC
+    section Nenhum marco registrado
+      Nenhum evento : Nenhum marco evolutivo encontrado nos documentos processados`;
+  }
+
+  const lines: string[] = ['timeline', '    title Evolução GOVTIC'];
+
+  const groupedByYear: Record<string, EvolutionEvent[]> = {};
+  for (const event of events) {
+    const year = extractYear(event.referenceDate) || 'Sem data';
+    if (!groupedByYear[year]) {
+      groupedByYear[year] = [];
+    }
+    groupedByYear[year].push(event);
+  }
+
+  const sortedYears = Object.keys(groupedByYear).sort();
+
+  for (const year of sortedYears) {
+    const yearEvents = groupedByYear[year];
+    lines.push(`    section ${year}`);
+    
+    for (const event of yearEvents) {
+      const dateLabel = formatDateLabel(event.referenceDate);
+      const entityLabels = event.entities.length > 0 ? ` [${event.entities.join(', ')}]` : '';
+      const milestoneLabel = `${event.milestoneType}: ${event.summary}${entityLabels}`;
+      lines.push(`      ${dateLabel} : ${escapeMermaid(milestoneLabel)}`);
+    }
+  }
+
+  return lines.join('\n');
+}
+
+function extractYear(dateStr: string): string | null {
+  const match = dateStr.match(/(\d{4})/);
+  return match ? match[1] : null;
+}
+
+function formatDateLabel(dateStr: string): string {
+  // Try to format as DD/MM/YYYY or MM/YYYY or YYYY
+  const fullMatch = dateStr.match(/(\d{1,2})[\/\-\.](\d{1,2})[\/\-\.](\d{4})/);
+  if (fullMatch) {
+    return `${fullMatch[1].padStart(2, '0')}/${fullMatch[2].padStart(2, '0')}/${fullMatch[3]}`;
+  }
+  const monthYearMatch = dateStr.match(/(\d{1,2})[\/\-\.](\d{4})/);
+  if (monthYearMatch) {
+    return `${monthYearMatch[1].padStart(2, '0')}/${monthYearMatch[2]}`;
+  }
+  const yearMatch = dateStr.match(/(\d{4})/);
+  if (yearMatch) {
+    return yearMatch[1];
+  }
+  return dateStr;
+}
+
+function escapeMermaid(text: string): string {
+  return text
+    .replace(/:/g, '&#58;')
+    .replace(/\[/g, '&#91;')
+    .replace(/\]/g, '&#93;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+export async function getDashboardStats() {
+  const stats = await sql`
+    SELECT 
+      COUNT(*) as total_documents,
+      COALESCE(SUM(govtic_count), 0) as total_govtic_mentions,
+      COALESCE(SUM((discipline_counts->>'Análise de Dados')::int), 0) as analise_dados,
+      COALESCE(SUM((discipline_counts->>'Ciência de Dados')::int), 0) as ciencia_dados,
+      COALESCE(SUM((discipline_counts->>'Arquitetura de Dados')::int), 0) as arquitetura_dados,
+      COALESCE(SUM((discipline_counts->>'Engenharia de Dados')::int), 0) as engenharia_dados
+    FROM documents
+  `;
+
+  const row = stats[0];
+  return {
+    totalDocuments: Number(row.total_documents),
+    totalGovticMentions: Number(row.total_govtic_mentions),
+    disciplineDistribution: {
+      'Análise de Dados': Number(row.analise_dados),
+      'Ciência de Dados': Number(row.ciencia_dados),
+      'Arquitetura de Dados': Number(row.arquitetura_dados),
+      'Engenharia de Dados': Number(row.engenharia_dados),
+    },
+  };
+}
