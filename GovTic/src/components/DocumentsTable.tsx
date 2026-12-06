@@ -1,12 +1,13 @@
 'use client';
 
 import { useState } from 'react';
-import { Search, Filter, X, ChevronDown, FileText, Hash } from 'lucide-react';
+import { Search, Filter, X, ChevronDown, FileText, Hash, Trash2, AlertTriangle } from 'lucide-react';
 import { cn, formatDate } from '@/lib/utils';
 import type { ProcessedDocument, DataDiscipline } from '@/types';
 
 interface DocumentsTableProps {
   documents: ProcessedDocument[];
+  onDelete?: (id: string) => Promise<void>;
 }
 
 const DISCIPLINE_COLORS: Record<DataDiscipline, string> = {
@@ -23,10 +24,12 @@ const DISCIPLINES: DataDiscipline[] = [
   'Engenharia de Dados',
 ];
 
-export function DocumentsTable({ documents }: DocumentsTableProps) {
+export function DocumentsTable({ documents, onDelete }: DocumentsTableProps) {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedDiscipline, setSelectedDiscipline] = useState<DataDiscipline | 'all'>('all');
   const [expandedRow, setExpandedRow] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
 
   const filteredDocuments = documents.filter(doc => {
     const matchesSearch = doc.filename.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -38,6 +41,19 @@ export function DocumentsTable({ documents }: DocumentsTableProps) {
 
   const toggleRow = (id: string) => {
     setExpandedRow(prev => prev === id ? null : id);
+  };
+
+  const handleDelete = async (id: string) => {
+    if (onDelete) {
+      setDeletingId(id);
+      try {
+        await onDelete(id);
+      } finally {
+        setDeletingId(null);
+      }
+    } else {
+      setDeleteConfirmId(id);
+    }
   };
 
   const getDisciplineCounts = (doc: ProcessedDocument) => {
@@ -165,14 +181,73 @@ export function DocumentsTable({ documents }: DocumentsTableProps) {
                     </div>
                   </td>
                   <td className="px-4 py-3 text-right">
-                    <ChevronDown
-                      className={cn(
-                        'w-5 h-5 text-gray-400 transition-transform',
-                        expandedRow === doc.id && 'rotate-180'
+                    <div className="flex items-center gap-1">
+                      <ChevronDown
+                        className={cn(
+                          'w-5 h-5 text-gray-400 cursor-pointer hover:text-gray-600 dark:hover:text-gray-300 transition-transform',
+                          expandedRow === doc.id && 'rotate-180'
+                        )}
+                      />
+                      {deletingId === doc.id ? (
+                        <div className="flex items-center gap-1 text-red-500 animate-pulse">
+                          <AlertTriangle className="w-3 h-3" />
+                        </div>
+                      ) : (
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDelete(doc.id);
+                          }}
+                          className="w-5 h-5 text-gray-400 hover:text-red-500 dark:hover:text-red-400 transition-colors"
+                          title="Excluir documento"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
                       )}
-                    />
+                    </div>
                   </td>
                 </tr>
+                {deleteConfirmId === doc.id && (
+                  <tr>
+                    <td colSpan={5} className="px-4 py-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800">
+                      <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
+                        <div className="flex items-center gap-3">
+                          <AlertTriangle className="w-5 h-5 text-red-600 dark:text-red-400" />
+                          <div>
+                            <p className="text-sm font-medium text-gray-900 dark:text-white">
+                              Excluir documento {doc.filename}?
+                            </p>
+                            <p className="text-xs text-gray-500 dark:text-gray-400">
+                              Esta ação também removerá todos os marcos evolutivos e ocorrências associadas. Não pode ser desfeita.
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setDeleteConfirmId(null);
+                            }}
+                            className="px-4 py-2 text-xs font-medium text-gray-600 dark:text-gray-300 bg-gray-100 dark:bg-gray-700 rounded hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors"
+                          >
+                            Cancelar
+                          </button>
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setDeleteConfirmId(null);
+                              handleDelete(doc.id);
+                            }}
+                            disabled={deletingId === doc.id}
+                            className="px-4 py-2 text-xs font-medium text-white bg-red-600 dark:bg-red-700 rounded hover:bg-red-700 dark:hover:bg-red-600 transition-colors disabled:opacity-50"
+                          >
+                            {deletingId === doc.id ? 'Excluindo...' : 'Confirmar'}
+                          </button>
+                        </div>
+                      </div>
+                    </td>
+                  </tr>
+                )}
                 {expandedRow === doc.id && (
                   <tr>
                     <td colSpan={5} className="px-4 py-4 bg-gray-50 dark:bg-gray-700/30">

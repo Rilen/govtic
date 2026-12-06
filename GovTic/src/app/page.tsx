@@ -111,6 +111,25 @@ export default function Dashboard() {
     }
   };
 
+  const handleDeleteDocument = async (id: string) => {
+    try {
+      const res = await fetch(`/api/documents/${id}`, { method: 'DELETE' });
+      if (!res.ok) throw new Error('Erro ao excluir documento');
+      const data = await res.json();
+      if (data.success) {
+        // Remove document from local state
+        setDocuments(prev => prev.filter(doc => doc.id !== id));
+        // Refresh timeline since events were cascade-deleted
+        const timelineRes = await fetch('/api/timeline');
+        const timelineData = await timelineRes.json();
+        setTimelineEvents(timelineData.events || []);
+        setMermaidDiagram(timelineData.mermaidDiagram || '');
+      }
+    } catch (err) {
+      console.error('Erro ao excluir documento:', err);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
       <header className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 sticky top-0 z-50">
@@ -187,7 +206,7 @@ export default function Dashboard() {
                   {documents.length} documento{documents.length !== 1 ? 's' : ''}
                 </span>
               </div>
-              <DocumentsTable documents={documents} />
+              <DocumentsTable documents={documents} onDelete={handleDeleteDocument} />
             </section>
 
             <section aria-labelledby="timeline-heading">
