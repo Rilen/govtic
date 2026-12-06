@@ -48,6 +48,9 @@ export async function initDatabase() {
       )
     `;
 
+    // Migração idempotente: adicionar colunas que possam faltar em tabelas preexistentes
+    await sql`ALTER TABLE evolution_events ADD COLUMN IF NOT EXISTS mention_count INTEGER NOT NULL DEFAULT 1`;
+
     await sql`
       CREATE INDEX IF NOT EXISTS idx_occurrences_document_id ON govtic_occurrences(document_id)
     `;
@@ -64,22 +67,27 @@ export async function initDatabase() {
       CREATE INDEX IF NOT EXISTS idx_evolution_events_reference_date ON evolution_events(reference_date)
     `;
 
-    // Índices GIN com pg_trgm para busca textual rápida (elimina Sequential Scan)
-    await sql`CREATE EXTENSION IF NOT EXISTS pg_trgm`;
-    await sql`CREATE INDEX IF NOT EXISTS idx_evolution_events_context_gin ON evolution_events USING gin(context gin_trgm_ops)`;
-    await sql`CREATE INDEX IF NOT EXISTS idx_evolution_events_summary_gin ON evolution_events USING gin(summary gin_trgm_ops)`;
-    await sql`CREATE INDEX IF NOT EXISTS idx_govtic_occurrences_context_gin ON govtic_occurrences USING gin(context gin_trgm_ops)`;
-    await sql`CREATE INDEX IF NOT EXISTS idx_documents_full_text_gin ON documents USING gin(full_text gin_trgm_ops)`;
+    // Índices GIN com pg_trgm - isolados em try/catch próprio para não abortar initDatabase
+    try {
+      await sql`CREATE EXTENSION IF NOT EXISTS pg_trgm`;
+      await sql`CREATE INDEX IF NOT EXISTS idx_evolution_events_context_gin ON evolution_events USING gin(context gin_trgm_ops)`;
+      await sql`CREATE INDEX IF NOT EXISTS idx_evolution_events_summary_gin ON evolution_events USING gin(summary gin_trgm_ops)`;
+      await sql`CREATE INDEX IF NOT EXISTS idx_govtic_occurrences_context_gin ON govtic_occurrences USING gin(context gin_trgm_ops)`;
+      await sql`CREATE INDEX IF NOT EXISTS idx_documents_full_text_gin ON documents USING gin(full_text gin_trgm_ops)`;
+    } catch (extErr) {
+      // pg_trgm pode não estar disponível em todos os planos Neon; índices GIN são opcionais
+      console.warn('Índices GIN/pg_trgm não disponíveis:', extErr instanceof Error ? extErr.message : extErr);
+    }
 
     isInitialized = true;
-    } catch (err: unknown) {
-      const pgErr = err as { code?: string };
-      if (pgErr?.code === '42P01' || pgErr?.code === '42P07') {
-        isInitialized = true;
-      } else {
-        throw err;
-      }
+  } catch (err: unknown) {
+    const pgErr = err as { code?: string };
+    if (pgErr?.code === '42P01' || pgErr?.code === '42P07') {
+      isInitialized = true;
+    } else {
+      throw err;
     }
+  }
 }
 
 const MAX_FULL_TEXT_CHARS = 15000;

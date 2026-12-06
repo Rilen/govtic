@@ -408,6 +408,19 @@ export function UploadZone({ onUploadComplete, disabled = false }: UploadZonePro
             </p>
           )}
 
+          {totalCount > 0 && !isProcessing && errorCount > 0 && (
+            <div className="space-y-1 mt-2">
+              <p className="text-xs font-semibold text-red-600 dark:text-red-400 uppercase tracking-wider mb-1">
+                Erros:
+              </p>
+              {uploads.filter(u => u.status === 'error').map((u, idx) => (
+                <div key={idx} className="text-xs text-red-500 dark:text-red-400 truncate">
+                  {u.file.name}: {u.error}
+                </div>
+              ))}
+            </div>
+          )}
+
           {isProcessing === false && totalCount === 0 && (
             <p className="text-sm text-gray-500 dark:text-gray-400">
               Suporta arquivos PDF de até 50 MB. A extração é feita localmente no navegador.

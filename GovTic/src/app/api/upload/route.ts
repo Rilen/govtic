@@ -65,9 +65,10 @@ export async function POST(request: NextRequest): Promise<NextResponse<UploadRes
         },
       });
   } catch (error) {
-    console.error('Erro no upload:', error);
+    const errMsg = error instanceof Error ? error.message : 'Erro interno ao processar o upload';
+    console.error('Erro no upload:', errMsg, error);
     return NextResponse.json(
-      { success: false, error: 'Erro interno do servidor ao processar o upload' },
+      { success: false, error: errMsg },
       { status: 500 }
     );
   }
