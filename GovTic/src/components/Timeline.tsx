@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import mermaid from 'mermaid';
-import { Search, Timeline as TimelineIcon, Database, FileText, ZoomIn, ZoomOut, RotateCw } from 'lucide-react';
+import { Search, Timeline as TimelineIcon, Database, FileText, ZoomIn, ZoomOut, RotateCw, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { EvolutionEvent, DataDiscipline } from '@/types';
 
@@ -34,9 +34,10 @@ export function Timeline({ events, mermaidDiagram, onEventSelect, searchTerm: se
   const [localSearchTerm, setLocalSearchTerm] = useState('');
   const [selectedDiscipline, setSelectedDiscipline] = useState<DataDiscipline | 'all'>('all');
   const [mermaidReady, setMermaidReady] = useState(false);
+  const [isRendering, setIsRendering] = useState(false);
   const mermaidRef = useRef<HTMLDivElement>(null);
   const wrapperRef = useRef<HTMLDivElement>(null);
-  const svgRef = useRef<SVGSVGElement>(null);
+  const svgRef = useRef<HTMLDivElement>(null);
 
   const [zoom, setZoom] = useState(1);
   const [panX, setPanX] = useState(0);
@@ -146,12 +147,15 @@ export function Timeline({ events, mermaidDiagram, onEventSelect, searchTerm: se
           </div>
         `;
         wrapperRef.current?.setAttribute('style', 'transform: none');
-        svgRef.current = null as SVGSVGElement | null;
+        svgRef.current = null;
+        setIsRendering(false);
         return;
       }
+
+      setIsRendering(true);
+
       const { svg } = await mermaid.render('mermaid-diagram', mermaidDiagram);
       container.innerHTML = svg;
-      svgRef.current = container.querySelector('svg') as SVGSVGElement | null;
       setZoom(1);
       setPanX(0);
       setPanY(0);
@@ -165,7 +169,9 @@ export function Timeline({ events, mermaidDiagram, onEventSelect, searchTerm: se
           </div>
         `;
       wrapperRef.current?.setAttribute('style', 'transform: none');
-      svgRef.current = null as SVGSVGElement | null;
+      svgRef.current = null;
+    } finally {
+      setIsRendering(false);
     }
   }, [mermaidDiagram, mermaidReady, isMermaidExpanded, updateTransform]);
 
@@ -303,31 +309,41 @@ export function Timeline({ events, mermaidDiagram, onEventSelect, searchTerm: se
               isMermaidExpanded ? 'flex-1' : 'h-0 opacity-0 pointer-events-none mt-0 border-0 pb-0'
             }`}
           >
-            <div
-              ref={wrapperRef}
-              className="w-full min-h-[400px] bg-white dark:bg-gray-900 rounded-lg border border-gray-200 dark:border-gray-700 p-4 overflow-auto"
-              onWheel={handleWheel}
-              onMouseDown={handleMouseDown}
-              style={{ cursor: isPanning ? 'grabbing' : 'grab' }}
-            >
-              <div style={{ transformOrigin: '0 0' }}>
-                {!mermaidDiagram || mermaidDiagram.trim().length === 0 ? (
-                  <div className="flex flex-col items-center justify-center h-full p-8">
-                    <FileText className="w-12 h-12 text-gray-300 dark:text-gray-600 mb-4" />
-                    <h4 className="text-gray-900 dark:text-white font-medium mb-2">
-                      Nenhum marco evolutivo registrado
-                    </h4>
-                    <p className="text-gray-500 dark:text-gray-400 text-sm max-w-xs text-center">
-                      Faça upload de um documento contendo referências à GOVTIC para gerar o fluxo evolutivo.
-                    </p>
-                  </div>
-                ) : (
-                  <div className="text-center text-gray-500 dark:text-gray-400 py-8">
-                    Renderizando diagrama...
-                  </div>
-                )}
-              </div>
+          <div
+            ref={wrapperRef}
+            className="w-full min-h-[400px] bg-white dark:bg-gray-900 rounded-lg border border-gray-200 dark:border-gray-700 p-4 overflow-auto"
+            onWheel={handleWheel}
+            onMouseDown={handleMouseDown}
+            style={{ cursor: isPanning ? 'grabbing' : 'grab' }}
+          >
+            <div ref={svgRef} style={{ transformOrigin: '0 0', position: 'relative', minHeight: '400px' }}>
+              {!mermaidDiagram || mermaidDiagram.trim().length === 0 ? (
+                <div className="flex flex-col items-center justify-center h-full p-8">
+                  <FileText className="w-12 h-12 text-gray-300 dark:text-gray-600 mb-4" />
+                  <h4 className="text-gray-900 dark:text-white font-medium mb-2">
+                    Nenhum marco evolutivo registrado
+                  </h4>
+                  <p className="text-gray-500 dark:text-gray-400 text-sm max-w-xs text-center">
+                    Faça upload de um documento contendo referências à GOVTIC para gerar o fluxo evolutivo.
+                  </p>
+                </div>
+              ) : (
+                <>
+                  {isRendering && (
+                    <div className="absolute inset-0 flex items-center justify-center bg-white/80 dark:bg-gray-900/80 z-10">
+                      <div className="text-center">
+                        <Loader2 className="w-8 h-8 text-primary animate-spin mb-2" />
+                        <p className="text-gray-600 dark:text-gray-300 text-sm">
+                          Renderizando diagrama...
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                  <div ref={mermaidRef} className="w-full h-full" />
+                </>
+              )}
             </div>
+          </div>
           </div>
         </div>
 

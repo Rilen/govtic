@@ -439,11 +439,16 @@ function formatDateLabel(dateStr: string): string {
 
 function escapeMermaid(text: string): string {
   return text
-    .replace(/:/g, '&#58;')
-    .replace(/\[/g, '&#91;')
-    .replace(/\]/g, '&#93;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
+    .replace(/:/g, '&#58;')       // colon - timeline section/item separator
+    .replace(/;/g, '&#59;')       // semicolon - statement terminator
+    .replace(/#/g, '&#35;')       // hash - comment marker
+    .replace(/\|/g, '&#124;')     // pipe - section separator
+    .replace(/"/g, '&quot;')      // double quote
+    .replace(/'/g, '&#39;')       // single quote
+    .replace(/\n/g, '&#10;')      // newline
+    .replace(/\r/g, '&#13;')      // carriage return
+    .replace(/\[/g, '&#91;')      // opening bracket
+    .replace(/\]/g, '&#93;');     // closing bracket
 }
 
 export async function getDashboardStats() {
