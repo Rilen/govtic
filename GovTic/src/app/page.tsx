@@ -5,7 +5,9 @@ import { RefreshCw, Loader2, AlertTriangle, Search as SearchIcon, X } from 'luci
 import { StatsCards } from '@/components/StatsCards';
 import { DocumentsTable } from '@/components/DocumentsTable';
 import { UploadZone } from '@/components/UploadZone';
-import { Timeline } from '@/components/Timeline';
+import { OrgChart } from '@/components/OrgChart';
+import { TeamTimeline } from '@/components/TeamTimeline';
+import { ActsTimeline } from '@/components/ActsTimeline';
 import { cn } from '@/lib/utils';
 import type { ProcessedDocument, DashboardStats, EvolutionEvent, DataDiscipline } from '@/types';
 
@@ -45,13 +47,13 @@ export default function Dashboard() {
     },
   });
   const [timelineEvents, setTimelineEvents] = useState<EvolutionEvent[]>([]);
-  const [mermaidDiagram, setMermaidDiagram] = useState('');
   const [timelineLoading, setTimelineLoading] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isUploading, setIsUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [globalSearchTerm, setGlobalSearchTerm] = useState('');
   const [selectedDiscipline, setSelectedDiscipline] = useState<DataDiscipline | 'all'>('all');
+  const [activeTab, setActiveTab] = useState<'estrutura' | 'equipe' | 'atos_contratos'>('estrutura');
   const [searchResults, setSearchResults] = useState<SearchResponse>({
     query: '',
     results: [],
@@ -95,7 +97,6 @@ export default function Dashboard() {
       const timelineData = await timelineResponse.json();
       setDocuments(docData.documents || []);
       setTimelineEvents(timelineData.events || []);
-      setMermaidDiagram(timelineData.mermaidDiagram || '');
       setStats(docData.stats || {
         totalDocuments: 0,
         totalGovticMentions: 0,
@@ -249,7 +250,6 @@ export default function Dashboard() {
       .then(res => res.json())
       .then(data => {
         setTimelineEvents(data.events || []);
-        setMermaidDiagram(data.mermaidDiagram || '');
         setTimelineLoading(false);
       });
   };
@@ -270,7 +270,6 @@ export default function Dashboard() {
         const timelineRes = await fetch(`/api/timeline?t=${ts}`, { cache: 'no-store' });
         const timelineData = await timelineRes.json();
         setTimelineEvents(timelineData.events || []);
-        setMermaidDiagram(timelineData.mermaidDiagram || '');
       }
     } catch (err) {
       console.error('Erro no reprocessamento:', err);
@@ -292,7 +291,6 @@ export default function Dashboard() {
         const timelineRes = await fetch(`/api/timeline?t=${ts}`, { cache: 'no-store' });
         const timelineData = await timelineRes.json();
         setTimelineEvents(timelineData.events || []);
-        setMermaidDiagram(timelineData.mermaidDiagram || '');
       }
     } catch (err) {
       console.error('Erro ao excluir documento:', err);
@@ -440,15 +438,59 @@ export default function Dashboard() {
                   {timelineLoading ? 'Reprocessando...' : 'Reprocessar todos'}
                 </button>
               </div>
-              <Timeline
-                events={timelineEvents}
-                mermaidDiagram={mermaidDiagram}
-                searchTerm={globalSearchTerm}
-              />
+
+              <div className="flex gap-1 mb-3 border-b border-gray-200 dark:border-gray-700 pb-1">
+                <button
+                  onClick={() => setActiveTab('estrutura')}
+                  className={cn(
+                    'px-3 py-1.5 text-xs font-medium border-b-2 transition-all',
+                    activeTab === 'estrutura'
+                      ? 'border-indigo-500 text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/10'
+                      : 'text-gray-500 dark:text-gray-400 hover:text-gray-600 dark:hover:text-gray-300'
+                  )}
+                >
+                  1. Estrutura (Organograma)
+                </button>
+                <button
+                  onClick={() => setActiveTab('equipe')}
+                  className={cn(
+                    'px-3 py-1.5 text-xs font-medium border-b-2 transition-all',
+                    activeTab === 'equipe'
+                      ? 'border-indigo-500 text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/10'
+                      : 'text-gray-500 dark:text-gray-400 hover:text-gray-600 dark:hover:text-gray-300'
+                  )}
+                >
+                  2. Equipe & Nomeações
+                </button>
+                <button
+                  onClick={() => setActiveTab('atos_contratos')}
+                  className={cn(
+                    'px-3 py-1.5 text-xs font-medium border-b-2 transition-all',
+                    activeTab === 'atos_contratos'
+                      ? 'border-indigo-500 text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/10'
+                      : 'text-gray-500 dark:text-gray-400 hover:text-gray-600 dark:hover:text-gray-300'
+                  )}
+                >
+                  3. Atos, Contratos & Decretos
+                </button>
+              </div>
+
+              <div className="space-y-2">
+                {activeTab === 'estrutura' && (
+                  <OrgChart events={timelineEvents} />
+                )}
+                {activeTab === 'equipe' && (
+                  <TeamTimeline events={timelineEvents} />
+                )}
+                {activeTab === 'atos_contratos' && (
+                  <ActsTimeline events={timelineEvents} />
+                )}
+              </div>
+
               {timelineLoading && (
                 <div className="mt-4 p-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg flex items-center gap-3">
                   <Loader2 className="w-5 h-5 text-blue-600 dark:text-blue-400 animate-spin" />
-                  <p className="text-blue-700 dark:text-blue-300">Atualizando trajetória...</p>
+                  <p className="text-blue-700 dark:text-blue-300">Reclassificando documentos...</p>
                 </div>
               )}
             </section>

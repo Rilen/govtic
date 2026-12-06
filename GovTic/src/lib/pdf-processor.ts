@@ -12,6 +12,9 @@ import {
   MONTH_MAP,
   GOVTIC_ENTITIES,
   MILESTONE_PATTERNS,
+  classifyTrack,
+  type NomeacaoEstruturada,
+  type NomeacaoAcao,
 } from '@/lib/domain';
 
 /**
@@ -236,6 +239,7 @@ function extractEvolutionEvents(
       context: blockText.slice(0, 800),
       position: block.start,
       mentionCount: block.positions.length,
+      track: classifyTrack(blockText, milestoneType),
     });
   }
 
@@ -298,6 +302,60 @@ function similarity(a: string, b: string): number {
 
   const union = wordsA.size + wordsB.size - intersection;
   return union > 0 ? intersection / union : 0;
+}
+
+/**
+ * Extrai nomeações/designações/exonerações/dispensas estruturadas de um contexto.
+ * Heurística baseada em padrões típicos de portarias de nomeação.
+ */
+export function extractNomeacoes(context: string, atoNormativo: string, dataPublicacao?: string): NomeacaoEstruturada[] {
+  const resultados: NomeacaoEstruturada[] = [];
+  const acoes: Array<{ palavra: string; acao: NomeacaoAcao }> = [
+    { palavra: 'nomeia', acao: 'Nomeação' },
+    { palavra: 'nomeação', acao: 'Nomeação' },
+    { palavra: 'nomeacao', acao: 'Nomeação' },
+    { palavra: 'exonera', acao: 'Exoneração' },
+    { palavra: 'exoneração', acao: 'Exoneração' },
+    { palavra: 'exoneracao', acao: 'Exoneração' },
+    { palavra: 'designa', acao: 'Designação' },
+    { palavra: 'designação', acao: 'Designação' },
+    { palavra: 'designacao', acao: 'Designação' },
+    { palavra: 'dispensa', acao: 'Dispensa' },
+  ];
+
+  const partes = context.split(/[.;\n\r]/);
+  for (const parte of partes) {
+    const pLower = parte.toLowerCase();
+    const acaoEncontrada = acoes.find((a) => pLower.includes(a.palavra));
+    if (!acaoEncontrada) continue;
+
+    // Captura possíveis simbologias (SM, CAE, CASS, FG...)
+    const simbologiaMatch = parte.match(/\b(SM|CAE|CASS|FGGA|FGES|FGDA|FGA|FG)\b/gi);
+    const simbologia = simbologiaMatch ? simbologiaMatch[0] : undefined;
+
+    // Nome aproximado: texto após a ação até palavras de cargo
+    let nome = '';
+    const aposAcao = parte.slice(parte.toLowerCase().indexOf(acaoEncontrada.palavra) + acaoEncontrada.palavra.length);
+    const nomeMatch = aposAcao.match(/([A-ZÁÊÇÔ][a-zàáâãèéêìíîòóôõùúûç]+(?:\s+[A-ZÁÊÇÔ][a-zàáâãèéêìíîòóôõùúûç]+){1,4})/);
+    if (nomeMatch) nome = nomeMatch[1].trim();
+
+    const cpfMatch = parte.match(/\d{3}\.\d{3}\.\d{3}-\d{2}/);
+    const matriculaMatch = parte.match(/\b\d{4,12}\b/);
+
+    resultados.push({
+      nome: nome || 'Servidor não identificado',
+      matriculaCpf: cpfMatch ? cpfMatch[0] : matriculaMatch?.[0],
+      cargoFuncao: '',
+      simbologia,
+      unidadeSigla: undefined,
+      unidadeNome: undefined,
+      acao: acaoEncontrada.acao,
+      atoNormativo,
+      dataPublicacao,
+    });
+  }
+
+  return resultados;
 }
 
 /**

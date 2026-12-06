@@ -2,6 +2,7 @@ import type {
   DataDiscipline,
   GovticEntity,
   MilestoneType,
+  GovticTrack,
 } from '@/lib/domain';
 
 export type { DataDiscipline, GovticEntity, MilestoneType };
@@ -16,16 +17,19 @@ export interface EvolutionEvent {
   id: string;
   documentId: string;
   documentFilename: string;
-  referenceDate: string; // ISO date string or partial date like "2024-03" or "2024"
-  extractedDateText: string; // Original text where date was found
+  referenceDate: string;
+  extractedDateText: string;
   milestoneType: MilestoneType;
   entities: GovticEntity[];
   summary: string;
   discipline: DataDiscipline;
   context: string;
   position: number;
-  mentionCount: number; // Número de menções a GOVTIC neste bloco/tabela
+  mentionCount: number;
+  track: GovticTrack;
 }
+
+export type { GovticTrack, GOVTIC_TRACKS, GOVTIC_TRACK_LABELS } from '@/lib/domain';
 
 export interface ProcessedDocument {
   id: string;

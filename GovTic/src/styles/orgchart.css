@@ -1,0 +1,179 @@
+/* ==========================================================================
+   GOVTIC - Organograma Hierárquico Canônico
+   Estilos para a árvore organizacional com Zoom & Pan
+   ========================================================================== */
+
+/* -- Viewport rolável do organograma -- */
+.govtic-org-viewport {
+  @apply w-full min-h-[400px] bg-white dark:bg-gray-900 rounded-lg border border-gray-200 dark:border-gray-700 p-4 overflow-auto;
+  touch-action: none;
+}
+
+/* -- Wrapper transformado (zoom/pan) -- */
+.govtic-org-wrapper {
+  position: relative;
+  transform-origin: 0 0;
+  min-height: 400px;
+  width: max-content;
+  will-change: transform;
+  transform: translate(var(--org-pan-x, 0px), var(--org-pan-y, 0px)) scale(var(--org-zoom, 1));
+}
+
+/* -- Árvore (lista hierárquica) -- */
+.govtic-org-tree {
+  @apply p-8;
+}
+.govtic-org-tree ul {
+  @apply list-none pl-0 m-0;
+}
+.govtic-org-tree > ul {
+  @apply flex flex-col items-center;
+}
+
+/* -- Nó da unidade -- */
+.govtic-org-node {
+  @apply inline-flex items-center gap-2 px-3 py-2 rounded-lg border text-sm font-medium whitespace-nowrap transition-all duration-200 cursor-pointer select-none;
+  border-width: 2px;
+  background-color: var(--govtic-bg-surface);
+}
+.govtic-org-node:hover {
+  @apply ring-2 ring-primary;
+}
+.govtic-org-node .govtic-org-sigla {
+  @apply font-bold text-xs uppercase tracking-wider;
+}
+.govtic-org-node .govtic-org-ocupantes {
+  @apply text-[10px] text-gray-500 dark:text-gray-400 ml-1;
+}
+
+/* -- Cores por nível (conforme GOVTIC.pdf) -- */
+.govtic-org-node-nivel-1 {
+  border-color: #1e3a8a;
+  background-color: #eff6ff;
+  color: #1e3a8a;
+}
+.govtic-org-node-nivel-1 .govtic-org-sigla {
+  color: #1e3a8a;
+}
+.govtic-org-node-nivel-2 {
+  border-color: #7c3aed;
+  background-color: #f5f3ff;
+  color: #7c3aed;
+}
+.govtic-org-node-nivel-2 .govtic-org-sigla {
+  color: #7c3aed;
+}
+.govtic-org-node-nivel-3 {
+  border-color: #0f766e;
+  background-color: #ecfdf5;
+  color: #0f766e;
+}
+.govtic-org-node-nivel-3 .govtic-org-sigla {
+  color: #0f766e;
+}
+.govtic-org-node-nivel-4 {
+  border-color: #ea580c;
+  background-color: #fff7ed;
+  color: #ea580c;
+}
+.govtic-org-node-nivel-4 .govtic-org-sigla {
+  color: #ea580c;
+}
+.govtic-org-node-nivel-5 {
+  border-color: #d97706;
+  background-color: #fffbeb;
+  color: #d97706;
+}
+.govtic-org-node-nivel-5 .govtic-org-sigla {
+  color: #d97706;
+}
+
+/* -- Conectores hierárquicos (linhas verticais/horizontais) -- */
+.govtic-org-children {
+  @apply relative mt-4;
+}
+.govtic-org-children::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 1px;
+  height: 24px;
+  background-color: #cbd5e1;
+  transform: translateX(-50%);
+}
+.govtic-org-children > ul {
+  @apply flex flex-col items-center gap-4;
+}
+.govtic-org-children > ul > li > .govtic-org-node {
+  @apply relative;
+}
+
+/* -- Linha horizontal entre irmãos -- */
+.govtic-org-sibling-line {
+  position: absolute;
+  top: -24px;
+  left: 50%;
+  border-top: 1px solid #cbd5e1;
+  transform: translateX(-50%);
+}
+
+/* -- Estado vazio -- */
+.govtic-org-empty {
+  @apply flex flex-col items-center justify-center h-full p-8 text-center;
+}
+.govtic-org-empty-icon {
+  @apply w-12 h-12 text-gray-300 dark:text-gray-600 mb-4;
+}
+.govtic-org-empty-title {
+  @apply text-lg font-medium text-gray-900 dark:text-white mb-1;
+}
+.govtic-org-empty-desc {
+  @apply text-gray-500 dark:text-gray-400 text-sm;
+}
+
+/* -- Detalhes da unidade (drawer/panel) -- */
+.govtic-org-details {
+  @apply rounded-xl border border-gray-100 dark:border-gray-700 bg-white dark:bg-gray-800 p-5 shadow-lg;
+}
+.govtic-org-details-header {
+  @apply flex items-center gap-3 mb-3;
+}
+.govtic-org-details-badge {
+  @apply inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium;
+}
+.govtic-org-details-title {
+  @apply text-lg font-bold text-gray-900 dark:text-white;
+}
+.govtic-org-details-sub {
+  @apply text-sm text-gray-500 dark:text-gray-400;
+}
+.govtic-org-details-section {
+  @apply mt-4 border-t border-gray-100 dark:border-gray-700 pt-3;
+}
+.govtic-org-details-section-title {
+  @apply text-xs font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500 mb-2;
+}
+.govtic-org-details-list {
+  @apply list-disc pl-4 space-y-1 text-sm text-gray-600 dark:text-gray-300;
+}
+
+/* -- Zoom/Pan Controls -- */
+.govtic-org-controls {
+  @apply flex items-center gap-1;
+}
+.govtic-org-zoom-btn {
+  @apply w-6 h-6 text-xs font-medium bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 rounded hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors;
+}
+.govtic-org-zoom-percent {
+  @apply ml-2 text-xs text-gray-400 dark:text-gray-500;
+}
+.govtic-org-toggle-btn {
+  @apply text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline;
+}
+
+/* -- Focus visible canônico -- */
+.focus-visible-govtic:focus-visible {
+  outline: 2px solid var(--govtic-primary);
+  outline-offset: 2px;
+}

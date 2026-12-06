@@ -1,5 +1,5 @@
 import { neon } from '@neondatabase/serverless';
-import type { ProcessedDocument, GovticOccurrence, DataDiscipline, EvolutionEvent, GovticEntity, MilestoneType } from '@/types';
+import type { ProcessedDocument, GovticOccurrence, DataDiscipline, EvolutionEvent, GovticEntity, MilestoneType, GovticTrack } from '@/types';
 import { processExtractedText } from '@/lib/pdf-processor';
 import { generateMermaidDiagram } from '@/lib/mermaid-builder';
 
@@ -51,6 +51,7 @@ export async function initDatabase() {
 
     // Migração idempotente: adicionar colunas que possam faltar em tabelas preexistentes
     await sql`ALTER TABLE evolution_events ADD COLUMN IF NOT EXISTS mention_count INTEGER NOT NULL DEFAULT 1`;
+    await sql`ALTER TABLE evolution_events ADD COLUMN IF NOT EXISTS track TEXT NOT NULL DEFAULT 'atos_contratos'`;
 
     await sql`
       CREATE INDEX IF NOT EXISTS idx_occurrences_document_id ON govtic_occurrences(document_id)
@@ -135,12 +136,12 @@ export async function saveDocument(doc: Omit<ProcessedDocument, 'id'>): Promise<
       await sql`
         INSERT INTO evolution_events (
           document_id, document_filename, reference_date, extracted_date_text,
-          milestone_type, entities, summary, discipline, context, position, mention_count
+          milestone_type, entities, summary, discipline, context, position, mention_count, track
         )
         VALUES (
           ${documentId}, ${event.documentFilename}, ${event.referenceDate}, ${event.extractedDateText},
           ${event.milestoneType}, ${JSON.stringify(event.entities)}, ${event.summary},
-          ${event.discipline}, ${event.context}, ${event.position}, ${event.mentionCount}
+          ${event.discipline}, ${event.context}, ${event.position}, ${event.mentionCount}, ${event.track}
         )
       `;
     }
@@ -199,12 +200,12 @@ export async function reprocessDocument(documentId: string): Promise<ProcessedDo
       await sql`
         INSERT INTO evolution_events (
           document_id, document_filename, reference_date, extracted_date_text,
-          milestone_type, entities, summary, discipline, context, position, mention_count
+          milestone_type, entities, summary, discipline, context, position, mention_count, track
         )
         VALUES (
           ${savedDocId}, ${event.documentFilename}, ${event.referenceDate}, ${event.extractedDateText},
           ${event.milestoneType}, ${JSON.stringify(event.entities)}, ${event.summary},
-          ${event.discipline}, ${event.context}, ${event.position}, ${event.mentionCount}
+          ${event.discipline}, ${event.context}, ${event.position}, ${event.mentionCount}, ${event.track}
         )
       `;
     }
@@ -255,7 +256,7 @@ export async function getDocuments(): Promise<ProcessedDocument[]> {
 
   const evolutionEvents = await sql`
     SELECT id, document_id, document_filename, reference_date, extracted_date_text,
-           milestone_type, entities, summary, discipline, context, position, mention_count
+           milestone_type, entities, summary, discipline, context, position, mention_count, track
     FROM evolution_events
     ORDER BY reference_date ASC, document_id, position
   `;
@@ -290,6 +291,7 @@ export async function getDocuments(): Promise<ProcessedDocument[]> {
       context: event.context,
       position: event.position,
       mentionCount: event.mention_count,
+      track: event.track as GovticTrack,
     });
   }
 
@@ -308,7 +310,7 @@ export async function getDocuments(): Promise<ProcessedDocument[]> {
 export async function getTimelineData(): Promise<{ events: EvolutionEvent[]; mermaidDiagram: string }> {
   const events = await sql`
     SELECT e.id, e.document_id, e.document_filename, e.reference_date, e.extracted_date_text,
-           e.milestone_type, e.entities, e.summary, e.discipline, e.context, e.position, e.mention_count
+           e.milestone_type, e.entities, e.summary, e.discipline, e.context, e.position, e.mention_count, e.track
     FROM evolution_events e
     INNER JOIN documents d ON d.id = e.document_id
     ORDER BY e.reference_date ASC, e.document_id, e.position
@@ -327,6 +329,7 @@ export async function getTimelineData(): Promise<{ events: EvolutionEvent[]; mer
     context: event.context,
     position: event.position,
     mentionCount: event.mention_count,
+    track: event.track as GovticTrack,
   }));
 
   const mermaidDiagram = generateMermaidDiagram(evolutionEvents);

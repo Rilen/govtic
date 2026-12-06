@@ -236,3 +236,143 @@ export const MILESTONE_COLORS: Record<MilestoneType, string> = {
   'Entrega/Infraestrutura': 'govtic-badge-marco-entrega',
   'Outro': 'govtic-badge-marco-outro',
 };
+
+/**
+ * Trilha categórica de cada evento evolutivo extraído.
+ * Separa claramente: estrutura organizacional, equipe/nomeações e atos/contratos.
+ */
+export type GovticTrack = 'estrutura' | 'equipe' | 'atos_contratos';
+
+export const GOVTIC_TRACKS: GovticTrack[] = [
+  'estrutura',
+  'equipe',
+  'atos_contratos',
+];
+
+export const GOVTIC_TRACK_LABELS: Record<GovticTrack, string> = {
+  estrutura: 'Estrutura Organizacional',
+  equipe: 'Equipe & Nomeações',
+  atos_contratos: 'Atos, Contratos & Decretos',
+};
+
+export const GOVTIC_TRACK_COLORS: Record<GovticTrack, string> = {
+  estrutura: 'govtic-track-estrutura',
+  equipe: 'govtic-track-equipe',
+  atos_contratos: 'govtic-track-atos',
+};
+
+/**
+ * Ações de movimentação de equipe extraídas de portarias de nomeação.
+ */
+export type NomeacaoAcao = 'Nomeação' | 'Designação' | 'Exoneração' | 'Dispensa';
+
+export interface NomeacaoEstruturada {
+  nome: string;
+  matriculaCpf?: string;
+  cargoFuncao: string;
+  simbologia?: string; // SM, CAE, CASS, FGGA, FGES, FGDA, FGA, FG
+  unidadeSigla?: string;
+  unidadeNome?: string;
+  acao: NomeacaoAcao;
+  atoNormativo: string; // ex.: Portaria GAB nº 0119/2026
+  dataPublicacao?: string;
+}
+
+/**
+ * Unidade do organograma hierárquico da GOVTIC.
+ */
+export interface GovticOrgUnit {
+  id: string;
+  sigla: string;
+  nome: string;
+  nivel: 1 | 2 | 3 | 4 | 5;
+  parentId?: string;
+  cor: string;
+}
+
+/**
+ * Árvore hierárquica oficial da GOVTIC (Secretaria de Governança e
+ * Transformação Digital - Prefeitura de Rio das Ostras), espelhando a
+ * estrutura do GOVTIC.pdf.
+ */
+export const GOVTIC_ORG_TREE: GovticOrgUnit[] = [
+  { id: 'GOVTIC', sigla: 'GOVTIC', nome: 'Secretaria de Governança e Transformação Digital (GOVTIC)', nivel: 1, cor: '#1e3a8a' },
+  { id: 'GABINETE', sigla: 'GAB', nome: 'Gabinete do Secretário', nivel: 2, parentId: 'GOVTIC', cor: '#7c3aed' },
+  { id: 'SUSTI', sigla: 'SUSTI', nome: 'Superintendência de Soluções de Tecnologia da Informação', nivel: 2, parentId: 'GOVTIC', cor: '#7c3aed' },
+  { id: 'SUPRODI', sigla: 'SUPRODI', nome: 'Superintendência de Processos Digitais e Inovação', nivel: 2, parentId: 'GOVTIC', cor: '#7c3aed' },
+  { id: 'SUBGOVTIC', sigla: 'SUBGOVTIC', nome: 'Subsecretaria Municipal de Governança e Transformação Digital', nivel: 3, parentId: 'GABINETE', cor: '#0f766e' },
+  { id: 'COORDI', sigla: 'COORDI', nome: 'Coordenadoria de Transformação Digital', nivel: 3, parentId: 'SUSTI', cor: '#0f766e' },
+  { id: 'COORTI', sigla: 'COORTI', nome: 'Coordenadoria de Tecnologia e Inovação Digital', nivel: 3, parentId: 'SUPRODI', cor: '#0f766e' },
+  { id: 'GESSINF', sigla: 'GESSINF', nome: 'Gerência de Infraestrutura, Suporte e Segurança da Informação', nivel: 4, parentId: 'SUBGOVTIC', cor: '#ea580c' },
+  { id: 'GEGTFI', sigla: 'GEGTFI', nome: 'Gerência de Governança e Tecnologia Financeira', nivel: 4, parentId: 'SUBGOVTIC', cor: '#ea580c' },
+  { id: 'GESTEC', sigla: 'GESTEC', nome: 'Gerência de Sistemas e Soluções Tecnológicas', nivel: 4, parentId: 'SUBGOVTIC', cor: '#ea580c' },
+  { id: 'GETAE', sigla: 'GETAE', nome: 'Gerência de Tecnologia Aplicada à Educação', nivel: 4, parentId: 'SUBGOVTIC', cor: '#ea580c' },
+  { id: 'GESDSA', sigla: 'GESDSA', nome: 'Gerência de Soluções Digitais para Saúde', nivel: 4, parentId: 'SUBGOVTIC', cor: '#ea580c' },
+  { id: 'NUISER', sigla: 'NUISER', nome: 'Núcleo de Infraestrutura de Servidores', nivel: 5, parentId: 'GESSINF', cor: '#d97706' },
+  { id: 'NUSTEC', sigla: 'NUSTEC', nome: 'Núcleo de Suporte Técnico', nivel: 5, parentId: 'GESSINF', cor: '#d97706' },
+  { id: 'NURLSI', sigla: 'NURLSI', nome: 'Núcleo de Rede Física, Lógica e Segurança da Informação', nivel: 5, parentId: 'GESSINF', cor: '#d97706' },
+  { id: 'NUDESA', sigla: 'NUDESA', nome: 'Núcleo de Desenvolvimento de Sistemas e Aplicativos', nivel: 5, parentId: 'GETAE', cor: '#d97706' },
+  { id: 'CGTI', sigla: 'CGTI', nome: 'Comitê Gestor de Tecnologia da Informação', nivel: 4, parentId: 'GOVTIC', cor: '#ea580c' },
+] as const;
+
+export type GovticOrgUnitId = typeof GOVTIC_ORG_TREE[number]['id'];
+
+export const GOVTIC_ORG_BY_ID: Record<string, GovticOrgUnit> = (() => {
+  const map: Record<string, GovticOrgUnit> = {};
+  for (const u of GOVTIC_ORG_TREE) {
+    map[u.id] = u;
+  }
+  return map;
+})();
+
+/**
+ * Palavras-chave por trilha para classificação automática dos eventos.
+ */
+export const TRACK_KEYWORDS: Record<GovticTrack, string[]> = {
+  estrutura: [
+    'criação', 'criacao', 'estrutura', 'estruturação', 'estruturacao',
+    'superintendência', 'superintendencia', 'coordenadoria', 'gerência', 'gerencia',
+    'núcleo', 'nucleo', 'unidade', 'orgão', 'orgao', 'reorganiza', 'reformulação',
+    'reformulacao', 'extingue', 'extincao', 'competência', 'competencia',
+    'institui', 'instituicao', 'cgti', 'comitê gestor', 'comite gestor',
+  ],
+  equipe: [
+    'nomeação', 'nomeacao', 'exoneração', 'exoneracao', 'designação', 'designacao',
+    'dispensa', 'cargo em comissão', 'cargo em comissao', 'função gratificada',
+    'funcao gratificada', 'sm', 'cae', 'cass', 'fgga', 'fges', 'fgda', 'fga', 'fg',
+    'portaria gab', 'servidor', 'nomeado', 'exonerado', 'designado',
+  ],
+  atos_contratos: [
+    'contrato', 'contratação', 'contratacao', 'adesão', 'adesao', 'chamada pública',
+    'chamada publica', 'fiscalização', 'fiscalizacao', 'portaria govtic', 'decreto',
+    'ata', 'licitação', 'licitacao', 'pregao', 'pregão', 'edital', 'extrato',
+  ],
+};
+
+/**
+ * Classifica um evento evolutivo em uma das 3 trilhas com base no resumo/contexto.
+ */
+export function classifyTrack(context: string, milestoneType: MilestoneType): GovticTrack {
+  const lower = (context + ' ' + milestoneType).toLowerCase();
+  let best: GovticTrack = 'atos_contratos';
+  let maxScore = 0;
+
+  for (const track of GOVTIC_TRACKS) {
+    let score = 0;
+    for (const keyword of TRACK_KEYWORDS[track]) {
+      const regex = new RegExp(`\\b${keyword.replace(/\s+/g, '\\s+')}\\b`, 'gi');
+      const matches = lower.match(regex);
+      if (matches) score += matches.length;
+    }
+    if (score > maxScore) {
+      maxScore = score;
+      best = track;
+    }
+  }
+
+  // Reforço por tipo de marco
+  if (['Criação/Estruturação', 'Deliberação/Comitê'].includes(milestoneType)) {
+    best = 'estrutura';
+  }
+  return best;
+}
