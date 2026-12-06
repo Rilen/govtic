@@ -31,6 +31,11 @@ function normalizeWhitespace(text: string): string {
     .trim();
 }
 
+function deshifenizar(text: string): string {
+  // Junta palavras divididas por hífen no fim de linha (ex.: "publi-\nco" -> "publico")
+  return text.replace(/-\s+/g, '');
+}
+
 function extractGovticWindows(text: string, windowSize = 300): string {
   const govticRegex = /GOVTIC/gi;
   const windows: string[] = [];
@@ -39,12 +44,90 @@ function extractGovticWindows(text: string, windowSize = 300): string {
   while ((match = govticRegex.exec(text)) !== null) {
     const start = Math.max(0, match.index - windowSize);
     const end = Math.min(text.length, match.index + windowSize);
-    windows.push(text.slice(start, end).trim());
+    let window = text.slice(start, end).trim();
+    // Expandir até fronteira de palavra/frase mais próxima
+    const spaceBefore = window.lastIndexOf(' ', Math.min(50, window.length));
+    if (spaceBefore > 0 && spaceBefore < window.length - 10) {
+      window = window.slice(spaceBefore + 1);
+    }
+    const spaceAfter = window.indexOf(' ', Math.max(window.length - 50, 0));
+    if (spaceAfter > 0) {
+      window = window.slice(0, spaceAfter);
+    }
+    windows.push(window);
   }
 
   if (windows.length === 0) return '';
 
   return windows.join(' ... ');
+}
+
+interface TextItem {
+  str: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+function sortTextItemsByPosition(items: TextItem[], pageWidth: number): string {
+  // Agrupar itens por linha (tolerância vertical de 3px)
+  const rows: TextItem[][] = [];
+  const rowTolerance = 3;
+
+  for (const item of items) {
+    let placed = false;
+    for (const row of rows) {
+      const rowY = row[0].y;
+      if (Math.abs(item.y - rowY) <= rowTolerance) {
+        row.push(item);
+        placed = true;
+        break;
+      }
+    }
+    if (!placed) {
+      rows.push([item]);
+    }
+  }
+
+  // Ordenar linhas por y (topo para baixo)
+  rows.sort((a, b) => a[0].y - b[0].y);
+
+  // Detectar layout de 2 colunas
+  const midX = pageWidth * 0.48;
+  const leftColItems: TextItem[] = [];
+  const rightColItems: TextItem[] = [];
+  const fullWidthItems: TextItem[] = [];
+
+  for (const row of rows) {
+    const rowItems = [...row].sort((a, b) => a.x - b.x);
+    const leftItems = rowItems.filter(it => it.x < midX);
+    const rightItems = rowItems.filter(it => it.x >= midX);
+
+    // Se a linha tem itens em ambas as metades significativas, é 2 colunas
+    if (leftItems.length > 0 && rightItems.length > 0) {
+      leftColItems.push(...leftItems);
+      rightColItems.push(...rightItems);
+    } else {
+      fullWidthItems.push(...rowItems);
+    }
+  }
+
+  const isTwoColumns = leftColItems.length > 0 && rightColItems.length > 0 &&
+    leftColItems.length > fullWidthItems.length * 0.5;
+
+  let orderedItems: TextItem[] = [];
+
+  if (isTwoColumns) {
+    // Ler coluna esquerda de cima para baixo, depois coluna direita
+    orderedItems = [...leftColItems.sort((a, b) => a.y - b.y || a.x - b.x),
+                    ...rightColItems.sort((a, b) => a.y - b.y || a.x - b.x)];
+  } else {
+    // Leitura normal linha a linha
+    orderedItems = fullWidthItems.sort((a, b) => a.y - b.y || a.x - b.x);
+  }
+
+  return orderedItems.map(it => it.str).join(' ');
 }
 
 async function extractTextFromPdf(file: File, onProgress?: (progress: { page: number; total: number; govticCount: number }) => void): Promise<{ fullText: string; govticCount: number; govticWindows: string }> {
@@ -58,15 +141,14 @@ async function extractTextFromPdf(file: File, onProgress?: (progress: { page: nu
 
   for (let pageNum = 1; pageNum <= totalPages; pageNum++) {
     const page = await pdf.getPage(pageNum);
+    const viewport = page.getViewport({ scale: 1 });
+    const pageWidth = viewport.width;
     const textContent = await page.getTextContent();
-    const items = textContent.items as unknown as { str: string }[];
-    const pageText = items
-      .filter((item): item is { str: string } => 'str' in item)
-      .map((item) => item.str)
-      .join(' ')
-      .trim();
+    const items = textContent.items as unknown as TextItem[];
 
-    if (pageText) {
+    const pageText = sortTextItemsByPosition(items, pageWidth);
+
+    if (pageText.trim()) {
       fullText += pageText + '\n';
 
       const regex = new RegExp(GOVTIC_REGEX);
@@ -81,10 +163,11 @@ async function extractTextFromPdf(file: File, onProgress?: (progress: { page: nu
   }
 
   const normalizedText = normalizeWhitespace(fullText);
-  const govticWindows = extractGovticWindows(normalizedText);
+  const deshifenizedText = deshifenizar(normalizedText);
+  const govticWindows = extractGovticWindows(deshifenizedText);
 
   return {
-    fullText: normalizedText,
+    fullText: deshifenizedText,
     govticCount,
     govticWindows,
   };

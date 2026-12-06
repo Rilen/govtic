@@ -46,7 +46,7 @@ export function Timeline({ events, mermaidDiagram, onEventSelect, searchTerm: se
       timeline: { useMaxWidth: true },
       flowchart: { useMaxWidth: true },
       htmlLabels: true,
-      maxTextSize: 50,
+      maxTextSize: 100000,
     });
     setMermaidReady(true);
   }, []);

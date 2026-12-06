@@ -322,13 +322,16 @@ function generateSummary(context: string): string {
 }
 
 function deduplicateEvents(events: EvolutionEvent[]): EvolutionEvent[] {
-  const unique: EvolutionEvent[] = [];
+  if (events.length === 0) return events;
   
-  for (const event of events) {
+  const unique: EvolutionEvent[] = [events[0]]; // Sempre manter o primeiro evento
+  
+  for (let i = 1; i < events.length; i++) {
+    const event = events[i];
     const isDuplicate = unique.some(existing => 
       existing.referenceDate === event.referenceDate &&
       existing.milestoneType === event.milestoneType &&
-      similarity(existing.summary, event.summary) > 0.7
+      similarity(existing.summary, event.summary) > 0.9 // Mais restritivo: só remove se quase idêntico
     );
     
     if (!isDuplicate) {
@@ -336,7 +339,8 @@ function deduplicateEvents(events: EvolutionEvent[]): EvolutionEvent[] {
     }
   }
   
-  return unique;
+  // Limitar a 50 eventos para evitar overflow no Mermaid
+  return unique.slice(0, 50);
 }
 
 function normalizeWhitespace(text: string): string {

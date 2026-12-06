@@ -329,10 +329,26 @@ function generateMermaidDiagram(events: EvolutionEvent[]): string {
       Nenhum evento : Nenhum marco evolutivo encontrado nos documentos processados`;
   }
 
+  // Consolidar/agrupar marcos por data e limitar a top 25 nós mais relevantes
+  const MAX_NODES = 25;
+  const MAX_SUMMARY_LEN = 60;
+
+  // Agrupar por reference_date + milestone_type para evitar duplicatas
+  const grouped: Map<string, EvolutionEvent> = new Map();
+  for (const event of events) {
+    const key = `${event.referenceDate}|${event.milestoneType}`;
+    if (!grouped.has(key)) {
+      grouped.set(key, event);
+    }
+  }
+
+  const consolidatedEvents = Array.from(grouped.values())
+    .slice(0, MAX_NODES);
+
   const lines: string[] = ['timeline', '    title Evolução GOVTIC'];
 
   const groupedByYear: Record<string, EvolutionEvent[]> = {};
-  for (const event of events) {
+  for (const event of consolidatedEvents) {
     const year = extractYear(event.referenceDate) || 'Sem data';
     if (!groupedByYear[year]) {
       groupedByYear[year] = [];
@@ -345,11 +361,14 @@ function generateMermaidDiagram(events: EvolutionEvent[]): string {
   for (const year of sortedYears) {
     const yearEvents = groupedByYear[year];
     lines.push(`    section ${year}`);
-    
+
     for (const event of yearEvents) {
       const dateLabel = formatDateLabel(event.referenceDate);
       const entityLabels = event.entities.length > 0 ? ` [${event.entities.join(', ')}]` : '';
-      const milestoneLabel = `${event.milestoneType}: ${event.summary}${entityLabels}`;
+      const summary = event.summary.length > MAX_SUMMARY_LEN
+        ? event.summary.slice(0, MAX_SUMMARY_LEN - 3) + '...'
+        : event.summary;
+      const milestoneLabel = `${event.milestoneType}: ${summary}${entityLabels}`;
       lines.push(`      ${dateLabel} : ${escapeMermaid(milestoneLabel)}`);
     }
   }
