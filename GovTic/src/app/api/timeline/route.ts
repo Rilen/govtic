@@ -13,9 +13,9 @@ export async function GET(): Promise<NextResponse<TimelineResponse>> {
     });
   } catch (error) {
     console.error('Erro ao buscar timeline:', error);
-    return NextResponse.json(
-      { events: [], mermaidDiagram: '' },
-      { status: 500 }
-    );
+    return NextResponse.json({
+      events: [],
+      mermaidDiagram: 'timeline\n    title Evolução GOVTIC\n    section Sem dados\n      Nenhum evento : Banco de dados não configurado',
+    });
   }
 }

@@ -50,13 +50,27 @@ export function Timeline({ events, mermaidDiagram, onEventSelect }: TimelineProp
   useEffect(() => {
     if (mermaidReady && mermaidRef.current) {
       const renderMermaid = async () => {
+        const container = mermaidRef.current;
+        if (!container) return;
         try {
-          const { svg } = await mermaid.render('mermaid-diagram', mermaidDiagram);
-          if (mermaidRef.current) {
-            mermaidRef.current.innerHTML = svg;
+          if (!mermaidDiagram || mermaidDiagram.trim().length === 0) {
+            container.innerHTML = `
+              <div class="text-center text-gray-500 dark:text-gray-400 py-8">
+                <p>Nenhum diagrama disponível. Configure o DATABASE_URL no Vercel para ativar a trajetória evolutiva.</p>
+              </div>
+            `;
+            return;
           }
+          const { svg } = await mermaid.render('mermaid-diagram', mermaidDiagram);
+          container.innerHTML = svg;
         } catch (err) {
           console.error('Mermaid render error:', err);
+          container.innerHTML = `
+              <div class="text-center text-gray-500 dark:text-gray-400 py-8 border border-dashed border-gray-300 dark:border-gray-600 rounded-lg p-4">
+                <p>Erro ao renderizar diagrama Mermaid. Verifique a configuração do banco de dados.</p>
+                <pre class="text-xs text-gray-400 mt-2 overflow-x-auto">${mermaidDiagram.slice(0, 500)}</pre>
+              </div>
+            `;
         }
       };
       renderMermaid();

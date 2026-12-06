@@ -17,9 +17,9 @@ export async function GET(): Promise<NextResponse<DocumentsResponse>> {
     });
   } catch (error) {
     console.error('Erro ao buscar documentos:', error);
-    return NextResponse.json(
-      { documents: [], stats: { totalDocuments: 0, totalGovticMentions: 0, disciplineDistribution: { 'Análise de Dados': 0, 'Ciência de Dados': 0, 'Arquitetura de Dados': 0, 'Engenharia de Dados': 0 } } },
-      { status: 500 }
-    );
+    return NextResponse.json({
+      documents: [],
+      stats: { totalDocuments: 0, totalGovticMentions: 0, disciplineDistribution: { 'Análise de Dados': 0, 'Ciência de Dados': 0, 'Arquitetura de Dados': 0, 'Engenharia de Dados': 0 } },
+    });
   }
 }
