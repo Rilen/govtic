@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RefreshCw, Loader2, AlertTriangle, Search as SearchIcon, X } from 'lucide-react';
 import { StatsCards } from '@/components/StatsCards';
 import { DocumentsTable } from '@/components/DocumentsTable';
@@ -58,6 +58,19 @@ export default function Dashboard() {
     dateRange: { start: null, end: null },
   });
   const [searchLoading, setSearchLoading] = useState(false);
+
+  // Compute entity counts dynamically from timeline events
+  const entityCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const event of timelineEvents) {
+      for (const entity of event.entities) {
+        counts[entity] = (counts[entity] || 0) + 1;
+      }
+    }
+    return Object.entries(counts)
+      .sort(([, a], [, b]) => b - a)
+      .map(([entity, count]) => ({ entity, count }));
+  }, [timelineEvents]);
 
   // Debounce e AbortController para busca otimizada
   const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -517,19 +530,29 @@ export default function Dashboard() {
               <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-3">
                 Entidades Organizacionais Mapeadas
               </h3>
-              <div className="space-y-1 text-xs text-gray-500 dark:text-gray-400">
-                {[
-                  'SUSTI', 'SUPRODI', 'COORDI', 'COORTI',
-                  'GESSINF', 'GEGTFI', 'GESTEC', 'GETAE',
-                  'GESDSA', 'NUISER', 'NUSTEC', 'NURLSI',
-                  'NUDESA', 'CGTI',
-                ].map(entity => (
-                  <div key={entity} className="flex items-center gap-2 p-1.5 rounded hover:bg-gray-50 dark:hover:bg-gray-700/50">
-                    <span className="w-3 h-3 rounded-full bg-indigo-500 dark:bg-indigo-400 flex-shrink-0" />
-                    <span className="font-medium">{entity}</span>
-                  </div>
-                ))}
-              </div>
+              {entityCounts.length === 0 ? (
+                <div className="flex items-center justify-center h-16 text-center">
+                  <span className="text-xs text-gray-500 dark:text-gray-400">
+                    Nenhuma entidade identificada nos documentos processados.
+                  </span>
+                </div>
+              ) : (
+                <div className="space-y-1 text-xs text-gray-500 dark:text-gray-400">
+                  {entityCounts.map(({ entity, count }) => (
+                    <div
+                      key={entity}
+                      className="flex items-center gap-2 p-1.5 rounded hover:bg-gray-50 dark:hover:bg-gray-700/50 cursor-pointer"
+                      onClick={() => setGlobalSearchTerm(entity)}
+                    >
+                      <span className="w-3 h-3 rounded-full bg-indigo-500 dark:bg-indigo-400 flex-shrink-0" />
+                      <span className="font-medium">{entity}</span>
+                      <span className="ml-auto text-[10px] font-medium bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 px-1.5 py-0.5 rounded">
+                        {count}x
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </aside>
         </div>
