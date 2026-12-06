@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { getDocuments, getDashboardStats, initDatabase } from '@/lib/db';
 import type { DocumentsResponse } from '@/types';
 
-const CACHE_CONTROL = 'public, s-maxage=60, stale-while-revalidate=300';
+const CACHE_CONTROL = 'private, no-cache, no-store, must-revalidate';
 
 export async function GET(): Promise<NextResponse<DocumentsResponse>> {
   try {

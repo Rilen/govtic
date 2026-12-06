@@ -2,12 +2,12 @@
 
 import { useCallback, useRef, useState } from 'react';
 import { useDropzone } from 'react-dropzone';
-import { Upload, FileText, AlertCircle, CheckCircle, Loader2 } from 'lucide-react';
+import { FileText, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { ProcessedDocument, UploadResponse, UploadRequest } from '@/types';
 
 interface UploadZoneProps {
-  onUploadComplete?: (doc: ProcessedDocument) => void;
+  onUploadComplete?: (docs: ProcessedDocument[]) => void;
   disabled?: boolean;
 }
 
@@ -25,17 +25,12 @@ async function loadPdfJs() {
 function normalizeWhitespace(text: string): string {
   return text
     .replace(/\r\n/g, ' ')
-    .replace(/\n/g, ' ')
     .replace(/\t/g, ' ')
     .replace(/\s{2,}/g, ' ')
     .trim();
 }
 
-function deshifenizar(text: string): string {
-  // Junta palavras divididas por hífen no fim de linha (ex.: "publi-\nco" -> "publico")
-  return text.replace(/-\s+/g, '');
-}
-
+// Remove cabeçalho/rodapé repetitivo do Jornal Oficial (ex.: "Ed. n.º XXXX ... Jornal Oficial Município de Rio das Ostras")
 function removePageHeaderFooter(text: string): string {
   return text.replace(
     /Ed\.\s*n\.º\s*\d+[^\n]*Jornal Oficial[^\n]*[\n\r]+/gi,
@@ -161,6 +156,11 @@ function sortTextItemsByPosition(items: TextItem[], pageWidth: number): string {
   return orderedItems.map(it => it.str).join(' ');
 }
 
+function deshifenizar(text: string): string {
+  // Junta palavras divididas por hífen no fim de linha (ex.: "publi-\nco" -> "publico")
+  return text.replace(/-\s+/g, '');
+}
+
 async function extractTextFromPdf(file: File, onProgress?: (progress: { page: number; total: number; govticCount: number }) => void): Promise<{ fullText: string; govticCount: number; govticWindows: string }> {
   const pdfjsLib = await loadPdfJs();
   const arrayBuffer = await file.arrayBuffer();
@@ -205,95 +205,130 @@ async function extractTextFromPdf(file: File, onProgress?: (progress: { page: nu
   };
 }
 
+interface UploadProgress {
+  file: File;
+  status: 'pending' | 'extracting' | 'uploading' | 'success' | 'error';
+  page: number;
+  totalPages: number;
+  govticCount: number;
+  error?: string;
+  document?: ProcessedDocument;
+}
+
 export function UploadZone({ onUploadComplete, disabled = false }: UploadZoneProps) {
-  const [uploadStatus, setUploadStatus] = useState<'idle' | 'extracting' | 'uploading' | 'success' | 'error'>('idle');
-  const [errorMessage, setErrorMessage] = useState('');
-  const [progress, setProgress] = useState<{ page: number; total: number; govticCount: number } | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [uploads, setUploads] = useState<UploadProgress[]>([]);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [isProcessing, setIsProcessing] = useState(false);
+
+  const processFileQueue = useCallback(async (files: File[]) => {
+    if (isProcessing) return;
+    setIsProcessing(true);
+
+    const newUploads: UploadProgress[] = files.map(file => ({
+      file,
+      status: 'pending',
+      page: 0,
+      totalPages: 0,
+      govticCount: 0,
+    }));
+
+    setUploads(prev => [...prev, ...newUploads]);
+
+    const processedDocs: ProcessedDocument[] = [];
+
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i];
+      const uploadIndex = uploads.length + i;
+
+      // Validate file type
+      if (file.type !== 'application/pdf') {
+        setUploads(prev => prev.map((u, idx) => idx === uploadIndex ? { ...u, status: 'error', error: 'Não é um PDF' } : u));
+        continue;
+      }
+
+      // Validate file size (50 MB client-side limit)
+      if (file.size > MAX_FILE_SIZE) {
+        setUploads(prev => prev.map((u, idx) => idx === uploadIndex ? { ...u, status: 'error', error: `Excede 50 MB` } : u));
+        continue;
+      }
+
+      // Extract text client-side using pdf.js
+      setUploads(prev => prev.map((u, idx) => idx === uploadIndex ? { ...u, status: 'extracting', page: 1 } : u));
+
+      try {
+        const { fullText, govticCount, govticWindows } = await extractTextFromPdf(file, (p) => {
+          setUploads(prev => prev.map((u, idx) => idx === uploadIndex ? { ...u, page: p.page, totalPages: p.total, govticCount: p.govticCount } : u));
+        });
+
+        if (govticCount === 0) {
+          setUploads(prev => prev.map((u, idx) => idx === uploadIndex ? { ...u, status: 'error', error: 'Sem menção GOVTIC' } : u));
+          continue;
+        }
+
+        setUploads(prev => prev.map((u, idx) => idx === uploadIndex ? { ...u, status: 'uploading', govticCount } : u));
+
+        // Send JSON payload to server (lightweight, avoids 413 error)
+        // extractedText contém apenas janelas de contexto ao redor de GOVTIC (poucos KB)
+        const uploadRequest: UploadRequest = {
+          fileName: file.name,
+          fileSize: file.size,
+          totalPages: 0,
+          extractedText: govticWindows || fullText,
+        };
+
+        const response = await fetch('/api/upload', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(uploadRequest),
+        });
+
+        const result: UploadResponse = await response.json();
+
+        if (!result.success) {
+          throw new Error(result.error || 'Erro no upload');
+        }
+
+        const doc = result.document!;
+        setUploads(prev => prev.map((u, idx) => idx === uploadIndex ? { ...u, status: 'success', document: doc } : u));
+        processedDocs.push(doc);
+      } catch (err) {
+        setUploads(prev => prev.map((u, idx) => idx === uploadIndex ? { ...u, status: 'error', error: err instanceof Error ? err.message : 'Erro desconhecido' } : u));
+      }
+    }
+
+    setIsProcessing(false);
+
+    // Notify parent with all successfully processed documents
+    if (processedDocs.length > 0 && onUploadComplete) {
+      onUploadComplete(processedDocs);
+    }
+  }, [onUploadComplete, isProcessing, uploads.length]);
 
   const onDrop = useCallback(async (acceptedFiles: File[]) => {
     if (acceptedFiles.length === 0) return;
+    await processFileQueue(acceptedFiles);
+  }, [processFileQueue]);
 
-    const file = acceptedFiles[0];
-
-    // Validate file type
-    if (file.type !== 'application/pdf') {
-      setUploadStatus('error');
-      setErrorMessage('O arquivo deve ser um PDF');
-      return;
-    }
-
-    // Validate file size (50 MB client-side limit)
-    if (file.size > MAX_FILE_SIZE) {
-      setUploadStatus('error');
-      setErrorMessage(`O arquivo excede o limite de 50 MB (${(file.size / (1024 * 1024)).toFixed(1)} MB)`);
-      return;
-    }
-
-    setUploadStatus('extracting');
-    setErrorMessage('');
-    setProgress(null);
-
-    try {
-      // Extract text client-side using pdf.js
-      const { fullText, govticCount, govticWindows } = await extractTextFromPdf(file, (p) => {
-        setProgress(p);
-      });
-
-      if (govticCount === 0) {
-        setUploadStatus('error');
-        setErrorMessage('Nenhuma menção a GOVTIC encontrada neste documento');
-        return;
-      }
-
-      setUploadStatus('uploading');
-      setProgress(null);
-
-      // Send JSON payload to server (lightweight, avoids 413 error)
-      // extractedText contém apenas janelas de contexto ao redor de GOVTIC (poucos KB)
-      const uploadRequest: UploadRequest = {
-        fileName: file.name,
-        fileSize: file.size,
-        totalPages: 0,
-        extractedText: govticWindows || fullText,
-      };
-
-      const response = await fetch('/api/upload', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(uploadRequest),
-      });
-
-      const result: UploadResponse = await response.json();
-
-      if (!result.success) {
-        throw new Error(result.error || 'Erro no upload');
-      }
-
-      setUploadStatus('success');
-      if (result.document && onUploadComplete) {
-        onUploadComplete(result.document);
-      }
-    } catch (err) {
-      setUploadStatus('error');
-      setErrorMessage(err instanceof Error ? err.message : 'Erro desconhecido ao processar o PDF');
-    }
-  }, [onUploadComplete]);
-
-  const { getRootProps, getInputProps, isDragReject, isDragActive } = useDropzone({
+  const { getRootProps, isDragActive } = useDropzone({
     onDrop,
     accept: { 'application/pdf': ['.pdf'] },
-    maxFiles: 1,
     disabled,
-    noClick: false,
-    noKeyboard: false,
   });
 
   const handleClick = () => {
     fileInputRef.current?.click();
   };
+
+  const handleFileInputChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files.length > 0) {
+      const files = Array.from(e.target.files);
+      processFileQueue(files);
+      // Reset input to allow selecting the same files again
+      e.target.value = '';
+    }
+  }, [processFileQueue]);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' || e.key === ' ') {
@@ -302,16 +337,9 @@ export function UploadZone({ onUploadComplete, disabled = false }: UploadZonePro
     }
   };
 
-  const statusConfig = {
-    idle: { icon: Upload, label: 'Arraste um PDF aqui ou clique para selecionar', variant: 'default' },
-    extracting: { icon: Loader2, label: 'Extraindo texto no navegador...', variant: 'loading' },
-    uploading: { icon: Loader2, label: 'Enviando dados para o servidor...', variant: 'loading' },
-    success: { icon: CheckCircle, label: 'PDF processado com sucesso!', variant: 'success' },
-    error: { icon: AlertCircle, label: `Erro: ${errorMessage}`, variant: 'error' },
-  };
-
-  const currentStatus = statusConfig[uploadStatus];
-  const Icon = currentStatus.icon;
+  const completedCount = uploads.filter(u => u.status === 'success').length;
+  const errorCount = uploads.filter(u => u.status === 'error').length;
+  const totalCount = uploads.length;
 
   return (
     <div
@@ -320,61 +348,73 @@ export function UploadZone({ onUploadComplete, disabled = false }: UploadZonePro
         'relative border-2 border-dashed rounded-xl p-8 text-center transition-all duration-200',
         'bg-gray-50 dark:bg-gray-800',
         isDragActive && 'border-primary bg-primary/5',
-        isDragReject && 'border-red-500 bg-red-50 dark:bg-red-900/20',
-        disabled && 'opacity-50 cursor-not-allowed',
-        uploadStatus === 'success' && 'border-green-500 bg-green-50 dark:bg-green-900/20',
-        uploadStatus === 'error' && 'border-red-500 bg-red-50 dark:bg-red-900/20'
+        isProcessing && 'opacity-80 pointer-events-none',
+        disabled && 'opacity-50 cursor-not-allowed'
       )}
       onClick={handleClick}
       onKeyDown={handleKeyDown}
       tabIndex={0}
       role="button"
-      aria-label="Área de upload de PDF"
+      aria-label="Área de upload de PDFs"
     >
-      <input {...getInputProps()} ref={fileInputRef} className="sr-only" />
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".pdf,application/pdf"
+        multiple
+        onChange={handleFileInputChange}
+        className="sr-only"
+      />
 
       <div className="space-y-4">
         <div className={cn(
           'inline-flex items-center justify-center w-16 h-16 rounded-full mx-auto transition-colors',
-          (uploadStatus === 'extracting' || uploadStatus === 'uploading') && 'animate-spin text-primary',
-          uploadStatus === 'success' && 'text-green-500 bg-green-100 dark:bg-green-900/30',
-          uploadStatus === 'error' && 'text-red-500 bg-red-100 dark:bg-red-900/30',
-          uploadStatus === 'idle' && 'text-gray-400 bg-gray-100 dark:bg-gray-700'
+          isProcessing ? 'animate-spin text-primary' : 'text-gray-400 bg-gray-100 dark:bg-gray-700'
         )}>
-          <Icon className={cn('w-8 h-8', (uploadStatus === 'extracting' || uploadStatus === 'uploading') && 'animate-spin')} />
+          <Loader2 className={cn('w-8 h-8', isProcessing && 'animate-spin')} />
         </div>
 
         <div className="space-y-2">
           <p className={cn(
             'text-lg font-medium',
-            uploadStatus === 'error' && 'text-red-600 dark:text-red-400',
-            uploadStatus === 'success' && 'text-green-600 dark:text-green-400',
-            uploadStatus !== 'error' && uploadStatus !== 'success' && 'text-gray-700 dark:text-gray-300'
+            isProcessing ? 'text-primary' : 'text-gray-700 dark:text-gray-300'
           )}>
-            {currentStatus.label}
+            {isProcessing ? 'Processando arquivos...' : 'Arraste PDFs aqui ou clique para selecionar'}
           </p>
 
-          {progress && (
-            <div className="space-y-1">
-              <p className="text-sm text-primary dark:text-primary">
-                Página {progress.page} de {progress.total} • {progress.govticCount} ocorrência{progress.govticCount !== 1 ? 's' : ''} de GOVTIC encontrada{progress.govticCount !== 1 ? 's' : ''}
-              </p>
-              <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-1.5">
-                <div
-                  className="bg-primary h-1.5 rounded-full transition-all duration-300"
-                  style={{ width: `${Math.min((progress.page / progress.total) * 100, 100)}%` }}
-                />
-              </div>
+          {isProcessing && (
+            <div className="space-y-1 text-sm text-gray-600 dark:text-gray-400">
+              {uploads.filter(u => u.status === 'uploading' || u.status === 'extracting').map(u => (
+                <div key={u.file.name}>
+                  {u.file.name}: {u.govticCount} ocorrência{u.govticCount !== 1 ? 's' : ''}
+                </div>
+              ))}
             </div>
           )}
 
-          {uploadStatus === 'idle' && (
+          {totalCount > 0 && !isProcessing && (
+            <div className="flex items-center justify-between px-4 py-2 bg-gray-100 dark:bg-gray-700 rounded-lg text-sm">
+              <span className="text-gray-600 dark:text-gray-400">{totalCount} arquivo{totalCount !== 1 ? 's' : ''}</span>
+              <span className="text-green-600 dark:text-green-400 font-medium">{completedCount} enviado{completedCount !== 1 ? 's' : ''}</span>
+              {errorCount > 0 && (
+                <span className="text-red-600 dark:text-red-400 font-medium">{errorCount} com erro</span>
+              )}
+            </div>
+          )}
+
+          {totalCount > 0 && !isProcessing && completedCount === 0 && errorCount === totalCount && (
+            <p className="text-sm text-red-600 dark:text-red-400">
+              Nenhum arquivo foi enviado com sucesso
+            </p>
+          )}
+
+          {isProcessing === false && totalCount === 0 && (
             <p className="text-sm text-gray-500 dark:text-gray-400">
               Suporta arquivos PDF de até 50 MB. A extração é feita localmente no navegador.
             </p>
           )}
 
-          {uploadStatus === 'idle' && (
+          {isProcessing === false && totalCount === 0 && (
             <div className="flex items-center justify-center gap-2 text-xs text-gray-400">
               <FileText className="w-3 h-3" />
               <span>PDF</span>

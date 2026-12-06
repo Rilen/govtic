@@ -173,18 +173,24 @@ export default function Dashboard() {
     });
   };
 
-  const handleUploadComplete = (doc: ProcessedDocument) => {
-    setDocuments(prev => [doc, ...prev]);
-    setStats(prev => ({
-      totalDocuments: prev.totalDocuments + 1,
-      totalGovticMentions: prev.totalGovticMentions + doc.govticCount,
-      disciplineDistribution: {
-        'Análise de Dados': prev.disciplineDistribution['Análise de Dados'] + (doc.disciplineCounts['Análise de Dados'] || 0),
-        'Ciência de Dados': prev.disciplineDistribution['Ciência de Dados'] + (doc.disciplineCounts['Ciência de Dados'] || 0),
-        'Arquitetura de Dados': prev.disciplineDistribution['Arquitetura de Dados'] + (doc.disciplineCounts['Arquitetura de Dados'] || 0),
-        'Engenharia de Dados': prev.disciplineDistribution['Engenharia de Dados'] + (doc.disciplineCounts['Engenharia de Dados'] || 0),
-      },
-    }));
+  const handleUploadComplete = (docs: ProcessedDocument[]) => {
+    setDocuments(prev => [...docs, ...prev]);
+    setStats(prev => {
+      const newDocs = docs.length;
+      const newMentions = docs.reduce((sum, d) => sum + d.govticCount, 0);
+      const newDistribution = { ...prev.disciplineDistribution };
+      docs.forEach(doc => {
+        newDistribution['Análise de Dados'] += doc.disciplineCounts['Análise de Dados'] || 0;
+        newDistribution['Ciência de Dados'] += doc.disciplineCounts['Ciência de Dados'] || 0;
+        newDistribution['Arquitetura de Dados'] += doc.disciplineCounts['Arquitetura de Dados'] || 0;
+        newDistribution['Engenharia de Dados'] += doc.disciplineCounts['Engenharia de Dados'] || 0;
+      });
+      return {
+        totalDocuments: prev.totalDocuments + newDocs,
+        totalGovticMentions: prev.totalGovticMentions + newMentions,
+        disciplineDistribution: newDistribution,
+      };
+    });
     setIsUploading(false);
     // Refresh timeline to include new events (bypass cache with timestamp)
     setTimelineLoading(true);

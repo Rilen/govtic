@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { getTimelineData, initDatabase } from '@/lib/db';
 import type { TimelineResponse } from '@/types';
 
-const CACHE_CONTROL = 'public, s-maxage=60, stale-while-revalidate=300';
+const CACHE_CONTROL = 'private, no-cache, no-store, must-revalidate';
 
 export async function GET(): Promise<NextResponse<TimelineResponse>> {
   try {
@@ -21,10 +21,10 @@ export async function GET(): Promise<NextResponse<TimelineResponse>> {
     console.error('Erro ao buscar timeline:', error);
     return NextResponse.json({
       events: [],
-      mermaidDiagram: 'timeline\n    title Evolução GOVTIC\n    section Sem dados\n      Nenhum evento : Banco de dados não configurado',
+      mermaidDiagram: '',
     }, {
       headers: {
-        'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300',
+        'Cache-Control': CACHE_CONTROL,
       },
     });
   }
