@@ -79,7 +79,7 @@ export default function Dashboard() {
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   // Status de conexão e sincronização com o banco
-  const [isOnline, setIsOnline] = useState(navigator.onLine);
+  const [isOnline, setIsOnline] = useState<boolean | null>(null);
   const [lastSync, setLastSync] = useState<string | null>(null);
 
   const fetchData = async () => {
@@ -135,6 +135,8 @@ export default function Dashboard() {
     // Status de conexão online/offline
     const handleOnline = () => setIsOnline(true);
     const handleOffline = () => setIsOnline(false);
+
+    setIsOnline(navigator.onLine);
 
     document.addEventListener('keydown', handleKeyDown);
     window.addEventListener('online', handleOnline);
@@ -314,21 +316,23 @@ export default function Dashboard() {
               </div>
             </div>
             <div className="flex items-center gap-2">
-              <div className="flex items-center gap-1.5 px-2 py-1 rounded bg-gray-100 dark:bg-gray-700 text-[10px] font-medium">
-                <span
-                  className={cn(
-                    'w-1.5 h-1.5 rounded-full',
-                    isOnline ? 'bg-green-500' : 'bg-red-500'
+              {isOnline !== null && (
+                <div className="flex items-center gap-1.5 px-2 py-1 rounded bg-gray-100 dark:bg-gray-700 text-[10px] font-medium">
+                  <span
+                    className={cn(
+                      'w-1.5 h-1.5 rounded-full',
+                      isOnline ? 'bg-green-500' : 'bg-red-500'
+                    )}
+                    aria-label={isOnline ? 'Conectado' : 'Desconectado'}
+                  />
+                  <span className={cn('text-gray-600 dark:text-gray-300', !isOnline && 'font-medium')}>
+                    {isOnline ? 'Online' : 'Offline'}
+                  </span>
+                  {lastSync && (
+                    <span className="text-gray-400">• Sincronizado {lastSync}</span>
                   )}
-                  aria-label={isOnline ? 'Conectado' : 'Desconectado'}
-                />
-                <span className={cn('text-gray-600 dark:text-gray-300', !isOnline && 'font-medium')}>
-                  {isOnline ? 'Online' : 'Offline'}
-                </span>
-                {lastSync && (
-                  <span className="text-gray-400">• Sincronizado {lastSync}</span>
-                )}
-              </div>
+                </div>
+              )}
               <button
                 onClick={handleRefresh}
                 disabled={isLoading}
