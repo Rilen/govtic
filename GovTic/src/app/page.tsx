@@ -1,12 +1,36 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { RefreshCw, Loader2, AlertTriangle } from 'lucide-react';import { StatsCards } from '@/components/StatsCards';
+import { RefreshCw, Loader2, AlertTriangle, Search as SearchIcon, X } from 'lucide-react';
+import { StatsCards } from '@/components/StatsCards';
 import { DocumentsTable } from '@/components/DocumentsTable';
 import { UploadZone } from '@/components/UploadZone';
 import { Timeline } from '@/components/Timeline';
 import { cn } from '@/lib/utils';
 import type { ProcessedDocument, DashboardStats, EvolutionEvent } from '@/types';
+
+type SearchResult = {
+  type: 'event' | 'document' | 'occurrence';
+  id: string;
+  documentId: string;
+  documentFilename: string;
+  referenceDate: string | null;
+  snippet: string;
+  highlightedSnippet: string;
+  milestoneType: string | null;
+  entities: string[];
+  discipline: string | null;
+  context: string | null;
+  position: number | null;
+  uploadDate: string | null;
+};
+
+type SearchResponse = {
+  query: string;
+  results: SearchResult[];
+  total: number;
+  dateRange: { start: string | null; end: string | null };
+};
 
 export default function Dashboard() {
   const [documents, setDocuments] = useState<ProcessedDocument[]>([]);
@@ -26,6 +50,14 @@ export default function Dashboard() {
   const [isLoading, setIsLoading] = useState(true);
   const [isUploading, setIsUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [globalSearchTerm, setGlobalSearchTerm] = useState('');
+  const [searchResults, setSearchResults] = useState<SearchResponse>({
+    query: '',
+    results: [],
+    total: 0,
+    dateRange: { start: null, end: null },
+  });
+  const [searchLoading, setSearchLoading] = useState(false);
 
   const fetchData = async () => {
     try {
@@ -62,6 +94,31 @@ export default function Dashboard() {
   useEffect(() => {
     fetchData();
   }, []);
+
+  const handleSearch = async (term: string) => {
+    setGlobalSearchTerm(term);
+    setSearchLoading(true);
+    try {
+      const res = await fetch(`/api/search?q=${encodeURIComponent(term)}`);
+      if (!res.ok) throw new Error('Erro na busca');
+      const data = await res.json();
+      setSearchResults(data);
+    } catch (err) {
+      console.error('Erro na busca:', err);
+    } finally {
+      setSearchLoading(false);
+    }
+  };
+
+  const handleClearSearch = () => {
+    setGlobalSearchTerm('');
+    setSearchResults({
+      query: '',
+      results: [],
+      total: 0,
+      dateRange: { start: null, end: null },
+    });
+  };
 
   const handleUploadComplete = (doc: ProcessedDocument) => {
     setDocuments(prev => [doc, ...prev]);
@@ -160,6 +217,24 @@ export default function Dashboard() {
               >
                 <RefreshCw className={cn('w-5 h-5', isLoading && 'animate-spin')} />
               </button>
+              <div className="relative hidden sm:block">
+                <SearchIcon className="absolute left-2 top-1/2 -translate-y-1/2 w-3 h-3 text-gray-400" />
+                <input
+                  type="text"
+                  placeholder="Buscar na trajetória..."
+                  value={globalSearchTerm}
+                  onChange={(e) => handleSearch(e.target.value)}
+                  className="w-48 text-xs pl-7 pr-2 py-1.5 border border-gray-200 dark:border-gray-600 rounded bg-white dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                />
+                {globalSearchTerm && (
+                  <button
+                    onClick={() => handleClearSearch()}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                )}
+              </div>
             </div>
           </div>
         </div>
@@ -233,6 +308,7 @@ export default function Dashboard() {
               <Timeline
                 events={timelineEvents}
                 mermaidDiagram={mermaidDiagram}
+                searchTerm={globalSearchTerm}
               />
               {timelineLoading && (
                 <div className="mt-4 p-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg flex items-center gap-3">
@@ -241,6 +317,85 @@ export default function Dashboard() {
                 </div>
               )}
             </section>
+
+            {globalSearchTerm && (
+              <section aria-labelledby="search-heading" className="mt-6">
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center gap-2">
+                    <SearchIcon className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+                    <h3 id="search-heading" className="text-lg font-semibold text-gray-900 dark:text-white">
+                      Busca: "{globalSearchTerm}"
+                    </h3>
+                  </div>
+                  <button
+                    onClick={handleClearSearch}
+                    className="text-xs font-medium text-red-600 dark:text-red-400 hover:underline"
+                  >
+                    Limpar busca
+                  </button>
+                </div>
+                {searchLoading && (
+                  <div className="p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg flex items-center gap-3">
+                    <Loader2 className="w-4 h-4 text-blue-600 dark:text-blue-400 animate-spin" />
+                    <p className="text-blue-700 dark:text-blue-300 text-sm">Buscando...</p>
+                  </div>
+                )}
+                {!searchLoading && searchResults.total === 0 && (
+                  <div className="p-8 text-center">
+                    <SearchIcon className="w-10 h-10 text-gray-300 dark:text-gray-600 mx-auto mb-4" />
+                    <p className="text-gray-500 dark:text-gray-400 text-sm">
+                      Nenhuma ocorrência de "{globalSearchTerm}" encontrada
+                    </p>
+                  </div>
+                )}
+                {!searchLoading && searchResults.total > 0 && (
+                  <div className="space-y-3">
+                    <p className="text-xs font-medium text-gray-600 dark:text-gray-300 mb-2">
+                      {searchResults.total} ocorrência{searchResults.total !== 1 ? 's' : ''} encontrada{searchResults.total !== 1 ? 's' : ''}
+                      {searchResults.dateRange.start && (
+                        <span className="ml-2 text-xs text-gray-400">
+                          entre {searchResults.dateRange.start} e {searchResults.dateRange.end}
+                        </span>
+                      )}
+                    </p>
+                    <div className="space-y-2">
+                      {searchResults.results.map((result, index) => (
+                        <div
+                          key={index}
+                          className="p-3 rounded-lg border border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50"
+                        >
+                          <div className="flex items-start gap-2 mb-1">
+                            <span
+                              className={result.type === 'event' ? 'text-[10px] font-medium uppercase px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300' : 'text-[10px] font-medium uppercase px-1.5 py-0.5 rounded bg-gray-100 text-gray-700 dark:bg-gray-700/30 dark:text-gray-300'}
+                            >
+                              {result.type === 'event' ? result.milestoneType : result.type === 'document' ? 'Documento' : 'Ocorrência'}
+                            </span>
+                            <span className="text-xs text-gray-500 dark:text-gray-400">
+                              {result.documentFilename}
+                            </span>
+                          </div>
+                          <p className="text-sm text-gray-700 dark:text-gray-300">
+                            {result.highlightedSnippet ? (
+                              <span dangerouslySetInnerHTML={{ __html: result.highlightedSnippet }} />
+                            ) : (
+                              result.snippet
+                            )}
+                          </p>
+                          <div className="flex items-center gap-2 text-[10px] text-gray-400 mt-1">
+                            {result.referenceDate && (
+                              <span>📅 {result.referenceDate}</span>
+                            )}
+                            {result.entities && result.entities.length > 0 && (
+                              <span>🏷️ {result.entities.join(', ')}</span>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </section>
+            )}
           </div>
 
           <aside className="space-y-6">

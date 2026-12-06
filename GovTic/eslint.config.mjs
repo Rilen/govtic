@@ -8,6 +8,7 @@ const eslintConfig = defineConfig([
   {
     rules: {
       'react-hooks/set-state-in-effect': 'off',
+      'react/no-unescaped-entities': 'off',
     },
   },
   // Override default ignores of eslint-config-next.
@@ -17,6 +18,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Public assets (minified worker, etc.):
+    "public/**",
   ]),
 ]);
 

@@ -17,8 +17,8 @@ const GOVTIC_REGEX = /GOVTIC/gi;
 // Dynamically import pdfjs-dist to avoid webpack worker issues
 async function loadPdfJs() {
   const pdfjsLib = await import('pdfjs-dist/legacy/build/pdf.mjs');
-  // Use CDN worker to avoid bundling issues
-  pdfjsLib.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version || '4.8.69'}/pdf.worker.min.js`;
+  // Serve worker locally to avoid CDN 404 errors
+  pdfjsLib.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs';
   return pdfjsLib;
 }
 

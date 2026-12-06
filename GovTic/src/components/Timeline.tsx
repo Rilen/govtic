@@ -19,6 +19,7 @@ interface TimelineProps {
   events: EvolutionEvent[];
   mermaidDiagram: string;
   onEventSelect?: (event: EvolutionEvent) => void;
+  searchTerm?: string;
 }
 
 const DISCIPLINES: DataDiscipline[] = [
@@ -28,12 +29,14 @@ const DISCIPLINES: DataDiscipline[] = [
   'Engenharia de Dados',
 ];
 
-export function Timeline({ events, mermaidDiagram, onEventSelect }: TimelineProps) {
+export function Timeline({ events, mermaidDiagram, onEventSelect, searchTerm: searchTermProp }: TimelineProps) {
   const [isMermaidExpanded, setIsMermaidExpanded] = useState(true);
-  const [searchTerm, setSearchTerm] = useState('');
+  const [localSearchTerm, setLocalSearchTerm] = useState('');
   const [selectedDiscipline, setSelectedDiscipline] = useState<DataDiscipline | 'all'>('all');
   const [mermaidReady, setMermaidReady] = useState(false);
   const mermaidRef = useRef<HTMLDivElement>(null);
+
+  const searchTerm = searchTermProp ?? localSearchTerm;
 
   useEffect(() => {
     mermaid.initialize({
@@ -87,21 +90,39 @@ export function Timeline({ events, mermaidDiagram, onEventSelect }: TimelineProp
     return matchesSearch && matchesDiscipline;
   });
 
-  const formatDate = (dateStr: string): string => {
-    const fullMatch = dateStr.match(/(\d{1,2})[\/\-\.](\d{1,2})[\/\-\.](\d{4})/);
-    if (fullMatch) {
-      return `${fullMatch[1].padStart(2, '0')}/${fullMatch[2].padStart(2, '0')}/${fullMatch[3]}`;
-    }
-    const monthYearMatch = dateStr.match(/(\d{1,2})[\/\-\.](\d{4})/);
-    if (monthYearMatch) {
-      return `${monthYearMatch[1].padStart(2, '0')}/${monthYearMatch[2]}`;
-    }
-    const yearMatch = dateStr.match(/(\d{4})/);
-    if (yearMatch) {
-      return yearMatch[1];
-    }
-    return dateStr;
-  };
+const formatDate = (dateStr: string): string => {
+  const fullMatch = dateStr.match(/(\d{1,2})[\/\-\.](\d{1,2})[\/\-\.](\d{4})/);
+  if (fullMatch) {
+    return `${fullMatch[1].padStart(2, '0')}/${fullMatch[2].padStart(2, '0')}/${fullMatch[3]}`;
+  }
+  const monthYearMatch = dateStr.match(/(\d{1,2})[\/\-\.](\d{4})/);
+  if (monthYearMatch) {
+    return `${monthYearMatch[1].padStart(2, '0')}/${monthYearMatch[2]}`;
+  }
+  const yearMatch = dateStr.match(/(\d{4})/);
+  if (yearMatch) {
+    return yearMatch[1];
+  }
+  return dateStr;
+};
+
+function highlightText(text: string, term: string): React.ReactNode {
+  if (!term || !text) return text;
+  const lowerText = text.toLowerCase();
+  const lowerTerm = term.toLowerCase();
+  const idx = lowerText.indexOf(lowerTerm);
+  if (idx === -1) return text;
+
+  return (
+    <>
+      {text.slice(0, idx)}
+      <mark className="bg-yellow-200 dark:bg-yellow-900/30 px-0.5 rounded">
+        {text.slice(idx, idx + term.length)}
+      </mark>
+      {text.slice(idx + term.length)}
+    </>
+  );
+};
 
   return (
     <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 overflow-hidden flex flex-col h-full">
@@ -127,8 +148,8 @@ export function Timeline({ events, mermaidDiagram, onEventSelect }: TimelineProp
               <input
                 type="text"
                 placeholder="Buscar marcos..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
+                value={localSearchTerm}
+                onChange={(e) => setLocalSearchTerm(e.target.value)}
                 className="w-32 text-xs pl-7 pr-2 py-1 border border-gray-200 dark:border-gray-600 rounded bg-white dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-indigo-500"
               />
             </div>
@@ -213,9 +234,15 @@ export function Timeline({ events, mermaidDiagram, onEventSelect }: TimelineProp
                         {event.discipline}
                       </span>
                     </div>
-                    <p className="text-sm font-medium text-gray-900 dark:text-white mb-1">
-                      {event.summary}
-                    </p>
+                    {searchTerm && event.summary.toLowerCase().includes(searchTerm.toLowerCase()) ? (
+                      <p className="text-sm font-medium text-gray-900 dark:text-white mb-1">
+                        {highlightText(event.summary, searchTerm)}
+                      </p>
+                    ) : (
+                      <p className="text-sm font-medium text-gray-900 dark:text-white mb-1">
+                        {event.summary}
+                      </p>
+                    )}
                     <div className="flex items-center gap-3 text-xs text-gray-500 dark:text-gray-400">
                       <Database className="w-3 h-3" />
                       <span>{formatDate(event.referenceDate)}</span>
