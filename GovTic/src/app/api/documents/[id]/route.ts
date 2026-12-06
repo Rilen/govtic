@@ -1,8 +1,5 @@
 import { NextResponse, NextRequest } from 'next/server';
-import { neon } from '@neondatabase/serverless';
-import { initDatabase } from '@/lib/db';
-
-const sql = neon(process.env.DATABASE_URL!);
+import { initDatabase, deleteDocument } from '@/lib/db';
 
 export async function DELETE(
   request: NextRequest,
@@ -20,14 +17,9 @@ export async function DELETE(
       );
     }
 
-    // Delete document (ON DELETE CASCADE will remove occurrences and evolution_events)
-    const result = await sql`
-      DELETE FROM documents
-      WHERE id = ${id}
-      RETURNING id, filename
-    `;
+    const deleted = await deleteDocument(id);
 
-    if (result.length === 0) {
+    if (!deleted) {
       return NextResponse.json(
         { success: false, error: 'Documento não encontrado' },
         { status: 404 }
@@ -37,7 +29,10 @@ export async function DELETE(
     return NextResponse.json({
       success: true,
       message: 'Documento excluído com sucesso',
-      deletedDocument: result[0],
+    }, {
+      headers: {
+        'Cache-Control': 'no-store',
+      },
     });
   } catch (error) {
     console.error('Erro ao excluir documento:', error);

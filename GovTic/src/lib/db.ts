@@ -321,12 +321,40 @@ export async function getTimelineData(): Promise<{ events: EvolutionEvent[]; mer
   return { events: evolutionEvents, mermaidDiagram };
 }
 
+export async function deleteDocument(documentId: string): Promise<boolean> {
+  // Delete document (ON DELETE CASCADE handles occurrences and evolution_events)
+  const result = await sql`
+    DELETE FROM documents
+    WHERE id = ${documentId}
+    RETURNING id
+  `;
+
+  // Clean any orphan events (no valid document_id) as extra safety
+  await sql`
+    DELETE FROM evolution_events
+    WHERE document_id NOT IN (SELECT id FROM documents)
+  `;
+
+  await sql`
+    DELETE FROM govtic_occurrences
+    WHERE document_id NOT IN (SELECT id FROM documents)
+  `;
+
+  return result.length > 0;
+}
+
+export async function getOrphanEventsCount(): Promise<number> {
+  const result = await sql`
+    SELECT COUNT(*) as cnt
+    FROM evolution_events
+    WHERE document_id NOT IN (SELECT id FROM documents)
+  `;
+  return Number(result[0]?.cnt || 0);
+}
+
 function generateMermaidDiagram(events: EvolutionEvent[]): string {
   if (events.length === 0) {
-    return `timeline
-    title Evolução GOVTIC
-    section Nenhum marco registrado
-      Nenhum evento : Nenhum marco evolutivo encontrado nos documentos processados`;
+    return '';
   }
 
   // Consolidar/agrupar marcos por data e limitar a top 25 nós mais relevantes

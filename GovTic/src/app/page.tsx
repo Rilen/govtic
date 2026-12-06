@@ -186,9 +186,10 @@ export default function Dashboard() {
       },
     }));
     setIsUploading(false);
-    // Refresh timeline to include new events
+    // Refresh timeline to include new events (bypass cache with timestamp)
     setTimelineLoading(true);
-    fetch('/api/timeline')
+    const ts = Date.now();
+    fetch(`/api/timeline?t=${ts}`, { cache: 'no-store' })
       .then(res => res.json())
       .then(data => {
         setTimelineEvents(data.events || []);
@@ -208,8 +209,9 @@ export default function Dashboard() {
       const res = await fetch('/api/reprocess', { method: 'POST' });
       const data = await res.json();
       if (data.success) {
-        // Refresh timeline data
-        const timelineRes = await fetch('/api/timeline');
+        // Refresh timeline data (bypass cache)
+        const ts = Date.now();
+        const timelineRes = await fetch(`/api/timeline?t=${ts}`, { cache: 'no-store' });
         const timelineData = await timelineRes.json();
         setTimelineEvents(timelineData.events || []);
         setMermaidDiagram(timelineData.mermaidDiagram || '');
@@ -229,8 +231,9 @@ export default function Dashboard() {
       if (data.success) {
         // Remove document from local state
         setDocuments(prev => prev.filter(doc => doc.id !== id));
-        // Refresh timeline since events were cascade-deleted
-        const timelineRes = await fetch('/api/timeline');
+        // Refresh timeline since events were cascade-deleted (bypass cache)
+        const ts = Date.now();
+        const timelineRes = await fetch(`/api/timeline?t=${ts}`, { cache: 'no-store' });
         const timelineData = await timelineRes.json();
         setTimelineEvents(timelineData.events || []);
         setMermaidDiagram(timelineData.mermaidDiagram || '');

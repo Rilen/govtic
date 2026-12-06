@@ -26,6 +26,10 @@ export async function POST(request: NextRequest): Promise<NextResponse<UploadRes
       return NextResponse.json({
         success: true,
         document: savedDoc,
+      }, {
+        headers: {
+          'Cache-Control': 'no-store',
+        },
       });
     }
 
@@ -52,10 +56,14 @@ export async function POST(request: NextRequest): Promise<NextResponse<UploadRes
     const processedDoc = await processPdf(buffer, file.name);
     const savedDoc = await saveDocument(processedDoc);
 
-    return NextResponse.json({
-      success: true,
-      document: savedDoc,
-    });
+      return NextResponse.json({
+        success: true,
+        document: savedDoc,
+      }, {
+        headers: {
+          'Cache-Control': 'no-store',
+        },
+      });
   } catch (error) {
     console.error('Erro no upload:', error);
     return NextResponse.json(

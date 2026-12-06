@@ -10,6 +10,10 @@ export async function POST(): Promise<NextResponse> {
       success: true,
       processed: result.processed,
       events: result.events,
+    }, {
+      headers: {
+        'Cache-Control': 'no-store',
+      },
     });
   } catch (error) {
     console.error('Erro no reprocessamento:', error);

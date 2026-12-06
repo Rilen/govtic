@@ -178,11 +178,21 @@ function highlightText(text: string, term: string): React.ReactNode {
             ref={mermaidRef}
             className="w-full h-full min-h-[400px] bg-white dark:bg-gray-900 rounded-lg border border-gray-200 dark:border-gray-700 p-4 overflow-auto"
           >
-            {mermaidDiagram && mermaidReady ? (
+            {!mermaidDiagram || mermaidDiagram.trim().length === 0 ? (
+              <div className="flex flex-col items-center justify-center h-full p-8">
+                <FileText className="w-12 h-12 text-gray-300 dark:text-gray-600 mb-4" />
+                <h4 className="text-gray-900 dark:text-white font-medium mb-2">
+                  Nenhum marco evolutivo registrado
+                </h4>
+                <p className="text-gray-500 dark:text-gray-400 text-sm max-w-xs text-center">
+                  Faça upload de um documento contendo referências à GOVTIC para gerar o fluxo evolutivo.
+                </p>
+              </div>
+            ) : (
               <div className="text-center text-gray-500 dark:text-gray-400 py-8">
                 Renderizando diagrama...
               </div>
-            ) : null}
+            )}
           </div>
         </div>
 
