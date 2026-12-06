@@ -123,6 +123,12 @@
 .transition-govtic-base { transition: var(--govtic-transition-base); }
 .transition-govtic-slow { transition: var(--govtic-transition-slow); }
 
+/* -- Focus Visible Canônico (acessibilidade) -- */
+.focus-visible-govtic:focus-visible {
+  outline: 2px solid var(--govtic-primary);
+  outline-offset: 2px;
+}
+
 /* -- Animações Canônicas -- */
 @keyframes govtic-fade-in {
   from { opacity: 0; transform: translateY(-4px); }

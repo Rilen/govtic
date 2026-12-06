@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import mermaid from 'mermaid';
-import { Search, Timeline as TimelineIcon, Database, FileText, ZoomIn, ZoomOut, RotateCw, Loader2 } from 'lucide-react';
+import { Search, Timeline as TimelineIcon, Database, FileText, ZoomIn, ZoomOut, RotateCw, Maximize, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { EvolutionEvent, DataDiscipline } from '@/types';
 import { MILESTONE_COLORS, DISCIPLINES } from '@/lib/domain';
@@ -66,6 +66,23 @@ const wrapperRef = useRef<HTMLDivElement>(null);
     setPanX(0);
     setPanY(0);
   }, []);
+
+  const fitToScreen = useCallback(() => {
+    if (!wrapperRef.current || !mermaidRef.current) return;
+    const wrapper = wrapperRef.current;
+    const svg = mermaidRef.current.querySelector('svg');
+    if (!svg) return;
+    const wrapperRect = wrapper.getBoundingClientRect();
+    const svgRect = svg.getBoundingClientRect();
+    if (svgRect.width <= 0 || svgRect.height <= 0) return;
+    const scaleX = (wrapperRect.width - 32) / svgRect.width;
+    const scaleY = (wrapperRect.height - 32) / svgRect.height;
+    const zoom = Math.min(Math.max(Math.min(scaleX, scaleY), 0.25), 3);
+    setZoom(zoom);
+    setPanX(0);
+    setPanY(0);
+    updateTransform();
+  }, [updateTransform]);
 
   const handleWheel = useCallback(
     (e: WheelEvent) => {
@@ -291,6 +308,13 @@ const wrapperRef = useRef<HTMLDivElement>(null);
                 title="Aumentar zoom"
               >
                 <ZoomIn className="w-3 h-3" />
+              </button>
+              <button
+                onClick={fitToScreen}
+                className="govtic-btn govtic-btn-ghost"
+                title="Ajustar à tela"
+              >
+                <Maximize className="w-3 h-3" />
               </button>
               <button
                 onClick={() => setIsMermaidExpanded(!isMermaidExpanded)}

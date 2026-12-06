@@ -2,7 +2,7 @@
 
 import { useCallback, useRef, useState } from 'react';
 import { useDropzone } from 'react-dropzone';
-import { FileText, Loader2 } from 'lucide-react';
+import { FileText, Loader2, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { ProcessedDocument, UploadResponse, UploadRequest } from '@/types';
 import {
@@ -152,6 +152,15 @@ export function UploadZone({ onUploadComplete, disabled = false }: UploadZonePro
   const errorCount = uploads.filter(u => u.status === 'error').length;
   const totalCount = uploads.length;
 
+  const cancelUpload = useCallback((fileName: string) => {
+    setUploads(prev => prev.filter(u => u.file.name !== fileName));
+  }, []);
+
+  const clearHistory = useCallback(() => {
+    setUploads([]);
+  }, []);
+
+
   return (
     <div
       {...getRootProps()}
@@ -224,11 +233,36 @@ export function UploadZone({ onUploadComplete, disabled = false }: UploadZonePro
                 Erros:
               </p>
               {uploads.filter(u => u.status === 'error').map((u, idx) => (
-                <div key={idx} className="text-xs text-red-500 dark:text-red-400 truncate">
-                  {u.file.name}: {u.error}
+                <div key={idx} className="flex items-center gap-2 text-xs text-red-500 dark:text-red-400 truncate">
+                  <span>{u.file.name}: {u.error}</span>
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      cancelUpload(u.file.name);
+                    }}
+                    className="text-red-400 hover:text-red-600 dark:hover:text-red-300 underline underline-offset-4"
+                    aria-label={`Remover ${u.file.name} da fila`}
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
                 </div>
               ))}
+              <button
+                onClick={clearHistory}
+                className="mt-2 text-xs font-medium text-red-600 dark:text-red-400 hover:underline flex items-center gap-1"
+              >
+                <X className="w-3 h-3" /> Limpar histórico da sessão
+              </button>
             </div>
+          )}
+
+          {totalCount > 0 && !isProcessing && errorCount === 0 && completedCount > 0 && (
+            <button
+              onClick={clearHistory}
+              className="mt-2 text-xs font-medium text-gray-600 dark:text-gray-400 hover:underline flex items-center gap-1"
+            >
+              <X className="w-3 h-3" /> Limpar histórico da sessão
+            </button>
           )}
 
           {isProcessing === false && totalCount === 0 && (

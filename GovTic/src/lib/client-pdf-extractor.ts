@@ -246,5 +246,4 @@ async function extractTextFromPdf(
   };
 }
 
-export { extractTextFromPdf, loadPdfJs, normalizeWhitespace, deshifenizar, extractGovticWindows };
-export type { TextItem };
+export { extractTextFromPdf };

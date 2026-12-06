@@ -356,15 +356,6 @@ export async function deleteDocument(documentId: string): Promise<boolean> {
   return result.length > 0;
 }
 
-export async function getOrphanEventsCount(): Promise<number> {
-  const result = await sql`
-    SELECT COUNT(*) as cnt
-    FROM evolution_events
-    WHERE document_id NOT IN (SELECT id FROM documents)
-  `;
-  return Number(result[0]?.cnt || 0);
-}
-
 export async function getDashboardStats() {
   const stats = await sql`
     SELECT 

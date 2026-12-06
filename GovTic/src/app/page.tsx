@@ -7,7 +7,7 @@ import { DocumentsTable } from '@/components/DocumentsTable';
 import { UploadZone } from '@/components/UploadZone';
 import { Timeline } from '@/components/Timeline';
 import { cn } from '@/lib/utils';
-import type { ProcessedDocument, DashboardStats, EvolutionEvent } from '@/types';
+import type { ProcessedDocument, DashboardStats, EvolutionEvent, DataDiscipline } from '@/types';
 
 type SearchResult = {
   type: 'event' | 'document' | 'occurrence';
@@ -51,6 +51,7 @@ export default function Dashboard() {
   const [isUploading, setIsUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [globalSearchTerm, setGlobalSearchTerm] = useState('');
+  const [selectedDiscipline, setSelectedDiscipline] = useState<DataDiscipline | 'all'>('all');
   const [searchResults, setSearchResults] = useState<SearchResponse>({
     query: '',
     results: [],
@@ -75,6 +76,11 @@ export default function Dashboard() {
   // Debounce e AbortController para busca otimizada
   const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const searchAbortRef = useRef<AbortController | null>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
+  // Status de conexão e sincronização com o banco
+  const [isOnline, setIsOnline] = useState(navigator.onLine);
+  const [lastSync, setLastSync] = useState<string | null>(null);
 
   const fetchData = async () => {
     try {
@@ -105,11 +111,40 @@ export default function Dashboard() {
     } finally {
       setIsLoading(false);
       setTimelineLoading(false);
+      setLastSync(new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }));
     }
   };
 
   useEffect(() => {
     fetchData();
+  }, []);
+
+  useEffect(() => {
+    // Atalho de teclado: / ou Ctrl+K / Cmd+K para focar a busca global
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === '/' && (e.target as HTMLElement).tagName !== 'INPUT') {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+      }
+    };
+
+    // Status de conexão online/offline
+    const handleOnline = () => setIsOnline(true);
+    const handleOffline = () => setIsOnline(false);
+
+    document.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
   }, []);
 
   useEffect(() => {
@@ -279,6 +314,21 @@ export default function Dashboard() {
               </div>
             </div>
             <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5 px-2 py-1 rounded bg-gray-100 dark:bg-gray-700 text-[10px] font-medium">
+                <span
+                  className={cn(
+                    'w-1.5 h-1.5 rounded-full',
+                    isOnline ? 'bg-green-500' : 'bg-red-500'
+                  )}
+                  aria-label={isOnline ? 'Conectado' : 'Desconectado'}
+                />
+                <span className={cn('text-gray-600 dark:text-gray-300', !isOnline && 'font-medium')}>
+                  {isOnline ? 'Online' : 'Offline'}
+                </span>
+                {lastSync && (
+                  <span className="text-gray-400">• Sincronizado {lastSync}</span>
+                )}
+              </div>
               <button
                 onClick={handleRefresh}
                 disabled={isLoading}
@@ -295,6 +345,7 @@ export default function Dashboard() {
               <div className="relative hidden sm:block">
                 <SearchIcon className="absolute left-2 top-1/2 -translate-y-1/2 w-3 h-3 text-gray-400" />
                 <input
+                  ref={searchInputRef}
                   type="text"
                   placeholder="Buscar na trajetória..."
                   value={globalSearchTerm}
@@ -356,7 +407,12 @@ export default function Dashboard() {
                   {documents.length} documento{documents.length !== 1 ? 's' : ''}
                 </span>
               </div>
-              <DocumentsTable documents={documents} onDelete={handleDeleteDocument} />
+              <DocumentsTable
+                documents={documents}
+                onDelete={handleDeleteDocument}
+                selectedDiscipline={selectedDiscipline}
+                onDisciplineChange={setSelectedDiscipline}
+              />
             </section>
 
             <section aria-labelledby="timeline-heading">
@@ -474,7 +530,7 @@ export default function Dashboard() {
           </div>
 
           <aside className="space-y-6">
-            <StatsCards stats={stats} />
+            <StatsCards stats={stats} onFilterDiscipline={setSelectedDiscipline} />
             
             <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 p-5">
               <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-3">

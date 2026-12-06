@@ -23,20 +23,29 @@ const DISCIPLINE_BORDER_COLORS: Record<DataDiscipline, string> = {
 interface DocumentsTableProps {
   documents: ProcessedDocument[];
   onDelete?: (id: string) => Promise<void>;
+  selectedDiscipline?: DataDiscipline | 'all';
+  onDisciplineChange?: (discipline: DataDiscipline | 'all') => void;
 }
 
-export function DocumentsTable({ documents, onDelete }: DocumentsTableProps) {
+export function DocumentsTable({ documents, onDelete, selectedDiscipline: selectedDisciplineProp, onDisciplineChange }: DocumentsTableProps) {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedDiscipline, setSelectedDiscipline] = useState<DataDiscipline | 'all'>('all');
   const [expandedRow, setExpandedRow] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
 
+  const activeDiscipline = selectedDisciplineProp ?? selectedDiscipline;
+
+  const handleDisciplineChange = (discipline: DataDiscipline | 'all') => {
+    setSelectedDiscipline(discipline);
+    onDisciplineChange?.(discipline);
+  };
+
   const filteredDocuments = documents.filter(doc => {
     const matchesSearch = doc.filename.toLowerCase().includes(searchTerm.toLowerCase()) ||
       doc.fullText.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesDiscipline = selectedDiscipline === 'all' ||
-      doc.occurrences.some(occ => occ.discipline === selectedDiscipline);
+    const matchesDiscipline = activeDiscipline === 'all' ||
+      doc.occurrences.some(occ => occ.discipline === activeDiscipline);
     return matchesSearch && matchesDiscipline;
   });
 
@@ -94,8 +103,8 @@ export function DocumentsTable({ documents, onDelete }: DocumentsTableProps) {
           <div className="relative">
             <Filter className="govtic-search-icon" />
             <select
-              value={selectedDiscipline}
-              onChange={(e) => setSelectedDiscipline(e.target.value as DataDiscipline | 'all')}
+              value={activeDiscipline}
+              onChange={(e) => handleDisciplineChange(e.target.value as DataDiscipline | 'all')}
               className="govtic-select"
             >
               <option value="all">Todas as áreas</option>
