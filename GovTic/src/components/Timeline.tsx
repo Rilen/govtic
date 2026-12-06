@@ -82,7 +82,7 @@ export function Timeline({ events, mermaidDiagram, onEventSelect, searchTerm: se
   }, []);
 
   const handleWheel = useCallback(
-    (e: React.WheelEvent<HTMLDivElement>) => {
+    (e: WheelEvent) => {
       if (!e.ctrlKey) return;
       e.preventDefault();
       const delta = e.deltaY > 0 ? -0.1 : 0.1;
@@ -119,15 +119,19 @@ export function Timeline({ events, mermaidDiagram, onEventSelect, searchTerm: se
   }, [isPanning]);
 
   useEffect(() => {
+    const el = wrapperRef.current;
+    if (!el) return;
+    el.addEventListener('wheel', handleWheel, { passive: false });
     document.documentElement.addEventListener('mousemove', handleMouseMove);
     document.documentElement.addEventListener('mouseup', handleMouseUp);
     document.documentElement.addEventListener('mouseleave', handleMouseLeave);
     return () => {
+      el.removeEventListener('wheel', handleWheel);
       document.documentElement.removeEventListener('mousemove', handleMouseMove);
       document.documentElement.removeEventListener('mouseup', handleMouseUp);
       document.documentElement.removeEventListener('mouseleave', handleMouseLeave);
     };
-  }, [handleMouseMove, handleMouseUp, handleMouseLeave]);
+  }, [handleWheel, handleMouseMove, handleMouseUp, handleMouseLeave]);
 
   const renderMermaid = useCallback(async () => {
     if (!mermaidReady || !mermaidRef.current || !isMermaidExpanded) {
@@ -309,13 +313,12 @@ export function Timeline({ events, mermaidDiagram, onEventSelect, searchTerm: se
               isMermaidExpanded ? 'flex-1' : 'h-0 opacity-0 pointer-events-none mt-0 border-0 pb-0'
             }`}
           >
-          <div
-            ref={wrapperRef}
-            className="w-full min-h-[400px] bg-white dark:bg-gray-900 rounded-lg border border-gray-200 dark:border-gray-700 p-4 overflow-auto"
-            onWheel={handleWheel}
-            onMouseDown={handleMouseDown}
-            style={{ cursor: isPanning ? 'grabbing' : 'grab' }}
-          >
+            <div
+              ref={wrapperRef}
+              className="w-full min-h-[400px] bg-white dark:bg-gray-900 rounded-lg border border-gray-200 dark:border-gray-700 p-4 overflow-auto"
+              onMouseDown={handleMouseDown}
+              style={{ cursor: isPanning ? 'grabbing' : 'grab', touchAction: 'none' }}
+            >
             <div ref={svgRef} style={{ transformOrigin: '0 0', position: 'relative', minHeight: '400px' }}>
               {!mermaidDiagram || mermaidDiagram.trim().length === 0 ? (
                 <div className="flex flex-col items-center justify-center h-full p-8">
