@@ -12,7 +12,16 @@
   position: relative;
   transform-origin: 0 0;
   min-height: 400px;
-  /* Transforms applied via JS/Custom Properties --pan-x, --pan-y, --zoom */
+  width: max-content;
+  will-change: transform;
+  transform: translate(var(--mermaid-pan-x, 0px), var(--mermaid-pan-y, 0px)) scale(var(--mermaid-zoom, 1));
+}
+
+/* Neutraliza o dimensionamento restritivo injetado pelo Mermaid no <svg> para
+   permitir que o wrapper escalone livremente via transform (zoom/pan). */
+.govtic-mermaid-canvas svg {
+  max-width: none !important;
+  height: auto;
 }
 
 .govtic-mermaid-svg-container {

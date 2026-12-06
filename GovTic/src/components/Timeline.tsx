@@ -47,9 +47,9 @@ const wrapperRef = useRef<HTMLDivElement>(null);
   const updateTransform = useCallback(() => {
     if (wrapperRef.current) {
       const el = wrapperRef.current;
-      el.style.setProperty('--pan-x', `${panX}px`);
-      el.style.setProperty('--pan-y', `${panY}px`);
-      el.style.setProperty('--zoom', zoom.toString());
+      el.style.setProperty('--mermaid-pan-x', `${panX}px`);
+      el.style.setProperty('--mermaid-pan-y', `${panY}px`);
+      el.style.setProperty('--mermaid-zoom', zoom.toString());
     }
   }, [panX, panY, zoom]);
 
@@ -158,9 +158,9 @@ const wrapperRef = useRef<HTMLDivElement>(null);
             </p>
           </div>
         `;
-        wrapperRef.current?.style.setProperty('--pan-x', '0px');
-        wrapperRef.current?.style.setProperty('--pan-y', '0px');
-        wrapperRef.current?.style.setProperty('--zoom', '1');
+        wrapperRef.current?.style.setProperty('--mermaid-pan-x', '0px');
+        wrapperRef.current?.style.setProperty('--mermaid-pan-y', '0px');
+        wrapperRef.current?.style.setProperty('--mermaid-zoom', '1');
         setIsRendering(false);
         return;
       }
@@ -181,9 +181,9 @@ const wrapperRef = useRef<HTMLDivElement>(null);
             <pre class="govtic-mermaid-error-code">${mermaidDiagram.slice(0, 500)}</pre>
           </div>
         `;
-        wrapperRef.current?.style.setProperty('--pan-x', '0px');
-        wrapperRef.current?.style.setProperty('--pan-y', '0px');
-        wrapperRef.current?.style.setProperty('--zoom', '1');
+        wrapperRef.current?.style.setProperty('--mermaid-pan-x', '0px');
+        wrapperRef.current?.style.setProperty('--mermaid-pan-y', '0px');
+        wrapperRef.current?.style.setProperty('--mermaid-zoom', '1');
       } finally {
         setIsRendering(false);
       }
@@ -328,40 +328,42 @@ const wrapperRef = useRef<HTMLDivElement>(null);
           <div
             className={`govtic-mermaid-list ${isMermaidExpanded ? 'flex-1' : 'h-0 opacity-0 pointer-events-none mt-0 border-0 pb-0'} transition-all duration-300`}
           >
+          <div
+            className={cn(
+              'govtic-mermaid-viewport',
+              isPanning ? 'cursor-grabbing' : 'cursor-grab'
+            )}
+            onMouseDown={handleMouseDown}
+          >
             <div
               ref={wrapperRef}
-              className={cn(
-                'govtic-mermaid-viewport',
-                isPanning ? 'cursor-grabbing' : 'cursor-grab'
-              )}
-              onMouseDown={handleMouseDown}
+              className="govtic-mermaid-wrapper min-h-[400px]"
             >
-              <div className="transform-origin-0 min-h-[400px]">
-                {!mermaidDiagram || mermaidDiagram.trim().length === 0 ? (
-                  <div className="govtic-mermaid-empty">
-                    <div className="govtic-mermaid-empty-icon">
-                      <FileText className="w-12 h-12 text-gray-300 dark:text-gray-600" />
-                    </div>
-                    <h4 className="govtic-mermaid-empty-title">Nenhum marco evolutivo registrado</h4>
-                    <p className="govtic-mermaid-empty-desc">
-                      Faça upload de um documento contendo referências à GOVTIC para gerar o fluxo evolutivo.
-                    </p>
+              {!mermaidDiagram || mermaidDiagram.trim().length === 0 ? (
+                <div className="govtic-mermaid-empty">
+                  <div className="govtic-mermaid-empty-icon">
+                    <FileText className="w-12 h-12 text-gray-300 dark:text-gray-600" />
                   </div>
-                ) : (
-                  <>
-                    {isRendering && (
-                      <div className="govtic-mermaid-rendering">
-                        <div className="govtic-mermaid-rendering-content">
-                          <Loader2 className="govtic-mermaid-rendering-icon" />
-                          <p className="govtic-mermaid-rendering-text">Renderizando diagrama...</p>
-                        </div>
+                  <h4 className="govtic-mermaid-empty-title">Nenhum marco evolutivo registrado</h4>
+                  <p className="govtic-mermaid-empty-desc">
+                    Faça upload de um documento contendo referências à GOVTIC para gerar o fluxo evolutivo.
+                  </p>
+                </div>
+              ) : (
+                <>
+                  {isRendering && (
+                    <div className="govtic-mermaid-rendering">
+                      <div className="govtic-mermaid-rendering-content">
+                        <Loader2 className="govtic-mermaid-rendering-icon" />
+                        <p className="govtic-mermaid-rendering-text">Renderizando diagrama...</p>
                       </div>
-                    )}
-                    <div ref={mermaidRef} className="w-full h-full" />
-                  </>
-                )}
-              </div>
+                    </div>
+                  )}
+                  <div ref={mermaidRef} className="govtic-mermaid-canvas" />
+                </>
+              )}
             </div>
+          </div>
           </div>
         </div>
 
