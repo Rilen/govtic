@@ -298,10 +298,11 @@ export async function getDocuments(): Promise<ProcessedDocument[]> {
 
 export async function getTimelineData(): Promise<{ events: EvolutionEvent[]; mermaidDiagram: string }> {
   const events = await sql`
-    SELECT id, document_id, document_filename, reference_date, extracted_date_text,
-           milestone_type, entities, summary, discipline, context, position, mention_count
-    FROM evolution_events
-    ORDER BY reference_date ASC, document_id, position
+    SELECT e.id, e.document_id, e.document_filename, e.reference_date, e.extracted_date_text,
+           e.milestone_type, e.entities, e.summary, e.discipline, e.context, e.position, e.mention_count
+    FROM evolution_events e
+    INNER JOIN documents d ON d.id = e.document_id
+    ORDER BY e.reference_date ASC, e.document_id, e.position
   `;
 
   const evolutionEvents: EvolutionEvent[] = events.map(event => ({
