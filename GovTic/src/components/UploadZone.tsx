@@ -31,43 +31,23 @@ function normalizeWhitespace(text: string): string {
     .trim();
 }
 
-function extractGovticContext(text: string, position: number, windowSize = 300): string {
-  const start = Math.max(0, position - windowSize);
-  const end = Math.min(text.length, position + windowSize);
-  return text.slice(start, end).trim();
-}
+function extractGovticWindows(text: string, windowSize = 300): string {
+  const govticRegex = /GOVTIC/gi;
+  const windows: string[] = [];
+  let match;
 
-function classifyContext(context: string): string {
-  const lowerContext = context.toLowerCase();
-  const keywords: Record<string, string[]> = {
-    'Análise de Dados': ['análise de dados', 'analise de dados', 'data analysis', 'analítica', 'analytics', 'business intelligence', 'bi', 'relatórios', 'dashboards', 'kpi', 'métricas', 'visualização', 'visualizacao', 'estatística', 'estatistica', 'etl', 'data warehouse'],
-    'Ciência de Dados': ['ciência de dados', 'ciencia de dados', 'data science', 'machine learning', 'ml', 'aprendizado de máquina', 'aprendizado de maquina', 'deep learning', 'redes neurais', 'nlp', 'processamento de linguagem natural', 'computer vision', 'visão computacional', 'visao computacional', 'tensorflow', 'pytorch', 'scikit-learn', 'keras'],
-    'Arquitetura de Dados': ['arquitetura de dados', 'data architecture', 'data mesh', 'data fabric', 'data lake', 'data warehouse', 'data lakehouse', 'modelagem de dados', 'governança de dados', 'governanca de dados', 'data governance', 'qualidade de dados', 'data quality', 'master data management', 'mdm', 'metadados', 'metadata', 'catálogo de dados', 'catalogo de dados', 'data catalog', 'lgpd', 'gdpr', 'privacidade', 'segurança de dados', 'seguranca de dados'],
-    'Engenharia de Dados': ['engenharia de dados', 'data engineering', 'pipeline', 'pipelines', 'etl', 'elt', 'airflow', 'spark', 'hadoop', 'kafka', 'streaming', 'databricks', 'snowflake', 'bigquery', 'redshift', 'athena', 'glue', 'dbt', 'data build tool', 'docker', 'kubernetes', 'k8s', 'infrastructure as code', 'iac', 'terraform'],
-  };
-
-  let bestMatch = 'Análise de Dados';
-  let maxScore = 0;
-
-  for (const [discipline, words] of Object.entries(keywords)) {
-    let score = 0;
-    for (const word of words) {
-      const regex = new RegExp(word.replace(/\s+/g, '\\s+'), 'gi');
-      const matches = lowerContext.match(regex);
-      if (matches) {
-        score += matches.length;
-      }
-    }
-    if (score > maxScore) {
-      maxScore = score;
-      bestMatch = discipline;
-    }
+  while ((match = govticRegex.exec(text)) !== null) {
+    const start = Math.max(0, match.index - windowSize);
+    const end = Math.min(text.length, match.index + windowSize);
+    windows.push(text.slice(start, end).trim());
   }
 
-  return bestMatch;
+  if (windows.length === 0) return '';
+
+  return windows.join(' ... ');
 }
 
-async function extractTextFromPdf(file: File, onProgress?: (progress: { page: number; total: number; govticCount: number }) => void): Promise<{ fullText: string; govticCount: number; occurrences: Array<{ context: string; position: number; discipline: string }> }> {
+async function extractTextFromPdf(file: File, onProgress?: (progress: { page: number; total: number; govticCount: number }) => void): Promise<{ fullText: string; govticCount: number; govticWindows: string }> {
   const pdfjsLib = await loadPdfJs();
   const arrayBuffer = await file.arrayBuffer();
   const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
@@ -75,7 +55,6 @@ async function extractTextFromPdf(file: File, onProgress?: (progress: { page: nu
 
   let fullText = '';
   let govticCount = 0;
-  const occurrences: Array<{ context: string; position: number; discipline: string }> = [];
 
   for (let pageNum = 1; pageNum <= totalPages; pageNum++) {
     const page = await pdf.getPage(pageNum);
@@ -88,23 +67,11 @@ async function extractTextFromPdf(file: File, onProgress?: (progress: { page: nu
       .trim();
 
     if (pageText) {
-      const pageStart = fullText.length;
       fullText += pageText + '\n';
 
-      // Find GOVTIC occurrences in this page
       const regex = new RegExp(GOVTIC_REGEX);
-      let match;
-      while ((match = regex.exec(pageText)) !== null) {
-        const position = pageStart + match.index;
-        const context = extractGovticContext(pageText, match.index);
-        const discipline = classifyContext(context);
-
+      while (regex.exec(pageText) !== null) {
         govticCount++;
-        occurrences.push({
-          context,
-          position,
-          discipline,
-        });
 
         if (onProgress) {
           onProgress({ page: pageNum, total: totalPages, govticCount });
@@ -114,11 +81,12 @@ async function extractTextFromPdf(file: File, onProgress?: (progress: { page: nu
   }
 
   const normalizedText = normalizeWhitespace(fullText);
+  const govticWindows = extractGovticWindows(normalizedText);
 
   return {
     fullText: normalizedText,
     govticCount,
-    occurrences,
+    govticWindows,
   };
 }
 
@@ -153,7 +121,7 @@ export function UploadZone({ onUploadComplete, disabled = false }: UploadZonePro
 
     try {
       // Extract text client-side using pdf.js
-      const { fullText, govticCount } = await extractTextFromPdf(file, (p) => {
+      const { fullText, govticCount, govticWindows } = await extractTextFromPdf(file, (p) => {
         setProgress(p);
       });
 
@@ -167,11 +135,12 @@ export function UploadZone({ onUploadComplete, disabled = false }: UploadZonePro
       setProgress(null);
 
       // Send JSON payload to server (lightweight, avoids 413 error)
+      // extractedText contém apenas janelas de contexto ao redor de GOVTIC (poucos KB)
       const uploadRequest: UploadRequest = {
         fileName: file.name,
         fileSize: file.size,
-        totalPages: 0, // Will be set by server if needed
-        extractedText: fullText,
+        totalPages: 0,
+        extractedText: govticWindows || fullText,
       };
 
       const response = await fetch('/api/upload', {

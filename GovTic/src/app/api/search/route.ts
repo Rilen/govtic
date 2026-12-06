@@ -56,13 +56,17 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     const discipline = searchParams.get('discipline') || 'all';
     const limit = Math.min(parseInt(searchParams.get('limit') || '20', 10), 100);
 
+    // Cache-Control: apenas para buscas com >= 3 caracteres (evitar cachear buscas vazias/triviais)
+    const cacheable = query.trim().length >= 3;
+    const cacheControl = cacheable ? 'public, s-maxage=60, stale-while-revalidate=300' : 'no-store';
+
     if (!query.trim()) {
       return NextResponse.json({
         query: '',
         results: [],
         total: 0,
         dateRange: { start: null, end: null },
-      });
+      }, { headers: { 'Cache-Control': cacheControl } });
     }
 
     const searchPattern = `%${query}%`;
@@ -222,12 +226,12 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       results: allResults,
       total: allResults.length,
       dateRange,
-    });
+    }, { headers: { 'Cache-Control': cacheControl } });
   } catch (error) {
     console.error('Erro na busca:', error);
     return NextResponse.json(
       { query: '', results: [], total: 0, dateRange: { start: null, end: null }, error: 'Erro interno do servidor' },
-      { status: 500 }
+      { status: 500, headers: { 'Cache-Control': 'no-store' } }
     );
   }
 }

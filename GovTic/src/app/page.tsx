@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { RefreshCw, Loader2, AlertTriangle, Search as SearchIcon, X } from 'lucide-react';
 import { StatsCards } from '@/components/StatsCards';
 import { DocumentsTable } from '@/components/DocumentsTable';
@@ -59,6 +59,10 @@ export default function Dashboard() {
   });
   const [searchLoading, setSearchLoading] = useState(false);
 
+  // Debounce e AbortController para busca otimizada
+  const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const searchAbortRef = useRef<AbortController | null>(null);
+
   const fetchData = async () => {
     try {
       setError(null);
@@ -95,22 +99,71 @@ export default function Dashboard() {
     fetchData();
   }, []);
 
-  const handleSearch = async (term: string) => {
+  useEffect(() => {
+    return () => {
+      if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+      if (searchAbortRef.current) searchAbortRef.current.abort();
+    };
+  }, []);
+
+  const handleSearch = useCallback((term: string) => {
     setGlobalSearchTerm(term);
-    setSearchLoading(true);
-    try {
-      const res = await fetch(`/api/search?q=${encodeURIComponent(term)}`);
-      if (!res.ok) throw new Error('Erro na busca');
-      const data = await res.json();
-      setSearchResults(data);
-    } catch (err) {
-      console.error('Erro na busca:', err);
-    } finally {
-      setSearchLoading(false);
+
+    // Cancelar requisição anterior se existir
+    if (searchAbortRef.current) {
+      searchAbortRef.current.abort();
     }
-  };
+
+    // Limpar debounce anterior
+    if (searchDebounceRef.current) {
+      clearTimeout(searchDebounceRef.current);
+    }
+
+    // Debounce: aguardar 400ms após parar de digitar
+    searchDebounceRef.current = setTimeout(async () => {
+      const trimmed = term.trim();
+
+      // Exigir mínimo 3 caracteres para disparar busca
+      if (trimmed.length < 3) {
+        setSearchResults({
+          query: '',
+          results: [],
+          total: 0,
+          dateRange: { start: null, end: null },
+        });
+        setSearchLoading(false);
+        return;
+      }
+
+      setSearchLoading(true);
+      searchAbortRef.current = new AbortController();
+
+      try {
+        const res = await fetch(`/api/search?q=${encodeURIComponent(trimmed)}`, {
+          signal: searchAbortRef.current.signal,
+        });
+        if (!res.ok) throw new Error('Erro na busca');
+        const data = await res.json();
+        setSearchResults(data);
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') {
+          // Requisição cancelada, ignorar
+          return;
+        }
+        console.error('Erro na busca:', err);
+      } finally {
+        setSearchLoading(false);
+      }
+    }, 400);
+  }, []);
 
   const handleClearSearch = () => {
+    if (searchDebounceRef.current) {
+      clearTimeout(searchDebounceRef.current);
+    }
+    if (searchAbortRef.current) {
+      searchAbortRef.current.abort();
+    }
     setGlobalSearchTerm('');
     setSearchResults({
       query: '',

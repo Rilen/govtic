@@ -4,65 +4,107 @@ import { processExtractedText } from '@/lib/pdf-processor';
 
 const sql = neon(process.env.DATABASE_URL!);
 
+// Flag in-memory para evitar rodar DDL em toda requisição
+let isInitialized = false;
+
 export async function initDatabase() {
-  await sql`
-    CREATE TABLE IF NOT EXISTS documents (
-      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-      filename TEXT NOT NULL,
-      upload_date TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-      full_text TEXT NOT NULL,
-      govtic_count INTEGER NOT NULL DEFAULT 0,
-      discipline_counts JSONB NOT NULL DEFAULT '{}'
-    )
-  `;
+  if (isInitialized) return;
+  try {
+    await sql`
+      CREATE TABLE IF NOT EXISTS documents (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        filename TEXT NOT NULL,
+        upload_date TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        full_text TEXT NOT NULL,
+        govtic_count INTEGER NOT NULL DEFAULT 0,
+        discipline_counts JSONB NOT NULL DEFAULT '{}'
+      )
+    `;
 
-  await sql`
-    CREATE TABLE IF NOT EXISTS govtic_occurrences (
-      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-      document_id UUID NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
-      discipline TEXT NOT NULL,
-      context TEXT NOT NULL,
-      position INTEGER NOT NULL
-    )
-  `;
+    await sql`
+      CREATE TABLE IF NOT EXISTS govtic_occurrences (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        document_id UUID NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+        discipline TEXT NOT NULL,
+        context TEXT NOT NULL,
+        position INTEGER NOT NULL
+      )
+    `;
 
-  await sql`
-    CREATE TABLE IF NOT EXISTS evolution_events (
-      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-      document_id UUID NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
-      document_filename TEXT NOT NULL,
-      reference_date TEXT NOT NULL,
-      extracted_date_text TEXT NOT NULL,
-      milestone_type TEXT NOT NULL,
-      entities JSONB NOT NULL DEFAULT '[]',
-      summary TEXT NOT NULL,
-      discipline TEXT NOT NULL,
-      context TEXT NOT NULL,
-      position INTEGER NOT NULL
-    )
-  `;
+    await sql`
+      CREATE TABLE IF NOT EXISTS evolution_events (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        document_id UUID NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+        document_filename TEXT NOT NULL,
+        reference_date TEXT NOT NULL,
+        extracted_date_text TEXT NOT NULL,
+        milestone_type TEXT NOT NULL,
+        entities JSONB NOT NULL DEFAULT '[]',
+        summary TEXT NOT NULL,
+        discipline TEXT NOT NULL,
+        context TEXT NOT NULL,
+        position INTEGER NOT NULL
+      )
+    `;
 
-  await sql`
-    CREATE INDEX IF NOT EXISTS idx_occurrences_document_id ON govtic_occurrences(document_id)
-  `;
+    await sql`
+      CREATE INDEX IF NOT EXISTS idx_occurrences_document_id ON govtic_occurrences(document_id)
+    `;
 
-  await sql`
-    CREATE INDEX IF NOT EXISTS idx_documents_upload_date ON documents(upload_date DESC)
-  `;
+    await sql`
+      CREATE INDEX IF NOT EXISTS idx_documents_upload_date ON documents(upload_date DESC)
+    `;
 
-  await sql`
-    CREATE INDEX IF NOT EXISTS idx_evolution_events_document_id ON evolution_events(document_id)
-  `;
+    await sql`
+      CREATE INDEX IF NOT EXISTS idx_evolution_events_document_id ON evolution_events(document_id)
+    `;
 
-  await sql`
-    CREATE INDEX IF NOT EXISTS idx_evolution_events_reference_date ON evolution_events(reference_date)
-  `;
+    await sql`
+      CREATE INDEX IF NOT EXISTS idx_evolution_events_reference_date ON evolution_events(reference_date)
+    `;
+
+    // Índices GIN com pg_trgm para busca textual rápida (elimina Sequential Scan)
+    await sql`CREATE EXTENSION IF NOT EXISTS pg_trgm`;
+    await sql`CREATE INDEX IF NOT EXISTS idx_evolution_events_context_gin ON evolution_events USING gin(context gin_trgm_ops)`;
+    await sql`CREATE INDEX IF NOT EXISTS idx_evolution_events_summary_gin ON evolution_events USING gin(summary gin_trgm_ops)`;
+    await sql`CREATE INDEX IF NOT EXISTS idx_govtic_occurrences_context_gin ON govtic_occurrences USING gin(context gin_trgm_ops)`;
+    await sql`CREATE INDEX IF NOT EXISTS idx_documents_full_text_gin ON documents USING gin(full_text gin_trgm_ops)`;
+
+    isInitialized = true;
+    } catch (err: unknown) {
+      const pgErr = err as { code?: string };
+      if (pgErr?.code === '42P01' || pgErr?.code === '42P07') {
+        isInitialized = true;
+      } else {
+        throw err;
+      }
+    }
+}
+
+const MAX_FULL_TEXT_CHARS = 15000;
+
+function truncateFullText(text: string): string {
+  if (text.length <= MAX_FULL_TEXT_CHARS) return text;
+  // Mantém apenas os trechos com GOVTIC + contexto, descartando o resto
+  const govticRegex = /GOVTIC/gi;
+  const chunks: string[] = [];
+  let match;
+  while ((match = govticRegex.exec(text)) !== null) {
+    const start = Math.max(0, match.index - 500);
+    const end = Math.min(text.length, match.index + 500);
+    chunks.push(text.slice(start, end));
+  }
+  if (chunks.length > 0) {
+    return chunks.join(' ... ');
+  }
+  return text.slice(0, MAX_FULL_TEXT_CHARS);
 }
 
 export async function saveDocument(doc: Omit<ProcessedDocument, 'id'>): Promise<ProcessedDocument> {
+  const truncatedText = truncateFullText(doc.fullText);
   const result = await sql`
     INSERT INTO documents (filename, upload_date, full_text, govtic_count, discipline_counts)
-    VALUES (${doc.filename}, ${doc.uploadDate}, ${doc.fullText}, ${doc.govticCount}, ${JSON.stringify(doc.disciplineCounts)})
+    VALUES (${doc.filename}, ${doc.uploadDate}, ${truncatedText}, ${doc.govticCount}, ${JSON.stringify(doc.disciplineCounts)})
     RETURNING id, filename, upload_date, full_text, govtic_count, discipline_counts
   `;
 
@@ -70,17 +112,10 @@ export async function saveDocument(doc: Omit<ProcessedDocument, 'id'>): Promise<
   const documentId = savedDoc.id;
 
   if (doc.occurrences.length > 0) {
-    const values = doc.occurrences.map(occ => [
-      documentId,
-      occ.discipline,
-      occ.context,
-      occ.position,
-    ]);
-    
-    for (const [docId, discipline, context, position] of values) {
+    for (const occ of doc.occurrences) {
       await sql`
         INSERT INTO govtic_occurrences (document_id, discipline, context, position)
-        VALUES (${docId}, ${discipline}, ${context}, ${position})
+        VALUES (${documentId}, ${occ.discipline}, ${occ.context}, ${occ.position})
       `;
     }
   }
@@ -114,7 +149,6 @@ export async function saveDocument(doc: Omit<ProcessedDocument, 'id'>): Promise<
 }
 
 export async function reprocessDocument(documentId: string): Promise<ProcessedDocument | null> {
-  // Get the existing document with its stored full_text
   const docs = await sql`
     SELECT id, filename, upload_date, full_text, govtic_count, discipline_counts
     FROM documents
@@ -126,14 +160,11 @@ export async function reprocessDocument(documentId: string): Promise<ProcessedDo
   const doc = docs[0];
   const uploadDate = new Date(doc.upload_date);
 
-  // Re-extract events from stored text
   const processed = processExtractedText(doc.full_text, doc.filename, uploadDate);
 
-  // Delete old occurrences and events for this document
   await sql`DELETE FROM govtic_occurrences WHERE document_id = ${documentId}`;
   await sql`DELETE FROM evolution_events WHERE document_id = ${documentId}`;
 
-  // Re-save the document with updated counts
   const result = await sql`
     UPDATE documents 
     SET govtic_count = ${processed.govticCount}, discipline_counts = ${JSON.stringify(processed.disciplineCounts)}
@@ -144,7 +175,6 @@ export async function reprocessDocument(documentId: string): Promise<ProcessedDo
   const savedDoc = result[0];
   const savedDocId = savedDoc.id;
 
-  // Re-save occurrences
   if (processed.occurrences.length > 0) {
     for (const occ of processed.occurrences) {
       await sql`
@@ -154,7 +184,6 @@ export async function reprocessDocument(documentId: string): Promise<ProcessedDo
     }
   }
 
-  // Re-save evolution events
   if (processed.evolutionEvents.length > 0) {
     for (const event of processed.evolutionEvents) {
       await sql`
@@ -200,8 +229,10 @@ export async function reprocessAllDocuments(): Promise<{ processed: number; even
 }
 
 export async function getDocuments(): Promise<ProcessedDocument[]> {
+  // NÃO selecionar full_text (coluna pesada) na listagem - apenas metadados
   const docs = await sql`
-    SELECT id, filename, upload_date, full_text, govtic_count, discipline_counts
+    SELECT id, filename, upload_date, govtic_count, discipline_counts,
+           char_length(full_text) as text_len
     FROM documents
     ORDER BY upload_date DESC
   `;
@@ -255,7 +286,7 @@ export async function getDocuments(): Promise<ProcessedDocument[]> {
     id: doc.id,
     filename: doc.filename,
     uploadDate: new Date(doc.upload_date),
-    fullText: doc.full_text,
+    fullText: '', // full_text não é retornado na listagem para economizar banda
     govticCount: doc.govtic_count,
     occurrences: occByDoc.get(doc.id) || [],
     evolutionEvents: eventsByDoc.get(doc.id) || [],
@@ -332,7 +363,6 @@ function extractYear(dateStr: string): string | null {
 }
 
 function formatDateLabel(dateStr: string): string {
-  // Try to format as DD/MM/YYYY or MM/YYYY or YYYY
   const fullMatch = dateStr.match(/(\d{1,2})[\/\-\.](\d{1,2})[\/\-\.](\d{4})/);
   if (fullMatch) {
     return `${fullMatch[1].padStart(2, '0')}/${fullMatch[2].padStart(2, '0')}/${fullMatch[3]}`;
