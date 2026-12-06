@@ -58,6 +58,7 @@ export interface EvolutionEvent {
   discipline: DataDiscipline;
   context: string;
   position: number;
+  mentionCount: number; // Número de menções a GOVTIC neste bloco/tabela
 }
 
 export interface ProcessedDocument {

@@ -390,6 +390,14 @@ export function Timeline({ events, mermaidDiagram, onEventSelect, searchTerm: se
                     <div className="flex items-center gap-3 text-xs text-gray-500 dark:text-gray-400">
                       <Database className="w-3 h-3" />
                       <span>{formatDate(event.referenceDate)}</span>
+                      {event.mentionCount && event.mentionCount > 1 && (
+                        <>
+                          <span>•</span>
+                          <span className="font-medium text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-900/20 px-1.5 py-0.5 rounded">
+                            {event.mentionCount}x
+                          </span>
+                        </>
+                      )}
                       {event.entities.length > 0 && (
                         <>
                           <span>•</span>

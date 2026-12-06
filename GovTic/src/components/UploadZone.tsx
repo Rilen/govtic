@@ -36,30 +36,61 @@ function deshifenizar(text: string): string {
   return text.replace(/-\s+/g, '');
 }
 
+function removePageHeaderFooter(text: string): string {
+  return text.replace(
+    /Ed\.\s*n\.º\s*\d+[^\n]*Jornal Oficial[^\n]*[\n\r]+/gi,
+    ''
+  );
+}
+
+// Junta janelas sobrepostas ou próximas (gap < 600 chars) em um único bloco
+function mergeWindows(windows: Array<{ start: number; end: number }>, gapThreshold = 600): Array<{ start: number; end: number }> {
+  if (windows.length === 0) return [];
+  windows.sort((a, b) => a.start - b.start);
+  const merged: Array<{ start: number; end: number }> = [{ ...windows[0] }];
+  for (let i = 1; i < windows.length; i++) {
+    const last = merged[merged.length - 1];
+    if (windows[i].start - last.end <= gapThreshold) {
+      last.end = Math.max(last.end, windows[i].end);
+    } else {
+      merged.push({ ...windows[i] });
+    }
+  }
+  return merged;
+}
+
 function extractGovticWindows(text: string, windowSize = 300): string {
+  const cleanedText = removePageHeaderFooter(text);
   const govticRegex = /GOVTIC/gi;
-  const windows: string[] = [];
+  const windows: Array<{ start: number; end: number }> = [];
   let match;
 
-  while ((match = govticRegex.exec(text)) !== null) {
+  while ((match = govticRegex.exec(cleanedText)) !== null) {
     const start = Math.max(0, match.index - windowSize);
-    const end = Math.min(text.length, match.index + windowSize);
-    let window = text.slice(start, end).trim();
-    // Expandir até fronteira de palavra/frase mais próxima
-    const spaceBefore = window.lastIndexOf(' ', Math.min(50, window.length));
-    if (spaceBefore > 0 && spaceBefore < window.length - 10) {
-      window = window.slice(spaceBefore + 1);
-    }
-    const spaceAfter = window.indexOf(' ', Math.max(window.length - 50, 0));
-    if (spaceAfter > 0) {
-      window = window.slice(0, spaceAfter);
-    }
-    windows.push(window);
+    const end = Math.min(cleanedText.length, match.index + windowSize);
+    windows.push({ start, end });
   }
 
   if (windows.length === 0) return '';
 
-  return windows.join(' ... ');
+  const merged = mergeWindows(windows, 600);
+
+  const blocks: string[] = [];
+  for (const { start, end } of merged) {
+    let block = cleanedText.slice(start, end).trim();
+    // Expandir até fronteira de palavra/frase mais próxima
+    const spaceBefore = block.lastIndexOf(' ', Math.min(50, block.length));
+    if (spaceBefore > 0 && spaceBefore < block.length - 10) {
+      block = block.slice(spaceBefore + 1);
+    }
+    const spaceAfter = block.indexOf(' ', Math.max(block.length - 50, 0));
+    if (spaceAfter > 0) {
+      block = block.slice(0, spaceAfter);
+    }
+    blocks.push(block);
+  }
+
+  return blocks.join('\n\n---\n\n');
 }
 
 interface TextItem {
@@ -164,7 +195,8 @@ async function extractTextFromPdf(file: File, onProgress?: (progress: { page: nu
 
   const normalizedText = normalizeWhitespace(fullText);
   const deshifenizedText = deshifenizar(normalizedText);
-  const govticWindows = extractGovticWindows(deshifenizedText);
+  // Extrair janelas de contexto do texto bruto (preservando quebras de linha)
+  const govticWindows = extractGovticWindows(fullText);
 
   return {
     fullText: deshifenizedText,

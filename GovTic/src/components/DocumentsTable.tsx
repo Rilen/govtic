@@ -268,9 +268,31 @@ export function DocumentsTable({ documents, onDelete }: DocumentsTableProps) {
                                 )}>
                                   {occ.discipline}
                                 </span>
-                                <p className="text-sm text-gray-700 dark:text-gray-300 flex-1 font-mono">
-                                  {occ.context}
-                                </p>
+                                <div className="flex-1">
+                                  {/* Formatar linhas com pipe (tabelas) de forma legível */}
+                                  {occ.context.includes('|') ? (
+                                    <div className="text-sm text-gray-700 dark:text-gray-300 font-mono whitespace-pre-line">
+                                      {occ.context.split('\n').map((line, li) => (
+                                        <div key={li} className="mb-1">
+                                          {line.includes('|') ? (
+                                            line.split('|').map((cell, ci) => (
+                                              <span key={ci} className="block">
+                                                {ci > 0 && <span className="text-gray-500"> • </span>}
+                                                {cell.trim()}
+                                              </span>
+                                            ))
+                                          ) : (
+                                            line
+                                          )}
+                                        </div>
+                                      ))}
+                                    </div>
+                                  ) : (
+                                    <p className="text-sm text-gray-700 dark:text-gray-300 flex-1 whitespace-pre-line">
+                                      {occ.context}
+                                    </p>
+                                  )}
+                                </div>
                               </div>
                             </div>
                           ))

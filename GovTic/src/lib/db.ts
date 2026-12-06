@@ -43,7 +43,8 @@ export async function initDatabase() {
         summary TEXT NOT NULL,
         discipline TEXT NOT NULL,
         context TEXT NOT NULL,
-        position INTEGER NOT NULL
+        position INTEGER NOT NULL,
+        mention_count INTEGER NOT NULL DEFAULT 1
       )
     `;
 
@@ -125,12 +126,12 @@ export async function saveDocument(doc: Omit<ProcessedDocument, 'id'>): Promise<
       await sql`
         INSERT INTO evolution_events (
           document_id, document_filename, reference_date, extracted_date_text,
-          milestone_type, entities, summary, discipline, context, position
+          milestone_type, entities, summary, discipline, context, position, mention_count
         )
         VALUES (
           ${documentId}, ${event.documentFilename}, ${event.referenceDate}, ${event.extractedDateText},
           ${event.milestoneType}, ${JSON.stringify(event.entities)}, ${event.summary},
-          ${event.discipline}, ${event.context}, ${event.position}
+          ${event.discipline}, ${event.context}, ${event.position}, ${event.mentionCount}
         )
       `;
     }
@@ -189,12 +190,12 @@ export async function reprocessDocument(documentId: string): Promise<ProcessedDo
       await sql`
         INSERT INTO evolution_events (
           document_id, document_filename, reference_date, extracted_date_text,
-          milestone_type, entities, summary, discipline, context, position
+          milestone_type, entities, summary, discipline, context, position, mention_count
         )
         VALUES (
           ${savedDocId}, ${event.documentFilename}, ${event.referenceDate}, ${event.extractedDateText},
           ${event.milestoneType}, ${JSON.stringify(event.entities)}, ${event.summary},
-          ${event.discipline}, ${event.context}, ${event.position}
+          ${event.discipline}, ${event.context}, ${event.position}, ${event.mentionCount}
         )
       `;
     }
@@ -245,7 +246,7 @@ export async function getDocuments(): Promise<ProcessedDocument[]> {
 
   const evolutionEvents = await sql`
     SELECT id, document_id, document_filename, reference_date, extracted_date_text,
-           milestone_type, entities, summary, discipline, context, position
+           milestone_type, entities, summary, discipline, context, position, mention_count
     FROM evolution_events
     ORDER BY reference_date ASC, document_id, position
   `;
@@ -279,6 +280,7 @@ export async function getDocuments(): Promise<ProcessedDocument[]> {
       discipline: event.discipline as DataDiscipline,
       context: event.context,
       position: event.position,
+      mentionCount: event.mention_count,
     });
   }
 
@@ -297,7 +299,7 @@ export async function getDocuments(): Promise<ProcessedDocument[]> {
 export async function getTimelineData(): Promise<{ events: EvolutionEvent[]; mermaidDiagram: string }> {
   const events = await sql`
     SELECT id, document_id, document_filename, reference_date, extracted_date_text,
-           milestone_type, entities, summary, discipline, context, position
+           milestone_type, entities, summary, discipline, context, position, mention_count
     FROM evolution_events
     ORDER BY reference_date ASC, document_id, position
   `;
@@ -314,6 +316,7 @@ export async function getTimelineData(): Promise<{ events: EvolutionEvent[]; mer
     discipline: event.discipline as DataDiscipline,
     context: event.context,
     position: event.position,
+    mentionCount: event.mention_count,
   }));
 
   const mermaidDiagram = generateMermaidDiagram(evolutionEvents);
