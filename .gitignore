@@ -1,0 +1,38 @@
+# Temporários e artefatos locais
+*.tmp
+*.temp
+*.swp
+*~
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
+tmp/
+build/
+dist/
+
+# Sensíveis — nunca versionar
+.env
+.env.*
+*.pem
+*.key
+secrets/
+credentials/
+*.secret
+
+# Backups gerados pelo instalador
+AGENTS.md.bak
+*.bak
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Editores
+.idea/
+.vscode/
+*.code-workspace

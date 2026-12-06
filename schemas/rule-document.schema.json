@@ -1,0 +1,60 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/Rilen/governance/schemas/rule-document.schema.json",
+  "title": "Rule Document Frontmatter",
+  "description": "Valida o YAML frontmatter de documentos normativos (library/rules.md, library/rules/*.md e library/00..06-*.md).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "title",
+    "version",
+    "status",
+    "scope",
+    "enforcement",
+    "last_reviewed"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^(GOV-[0-9]{3}|AGT-CONSTITUTION)$"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "mode": {
+      "type": "string",
+      "enum": ["strict", "normal"]
+    },
+    "status": {
+      "type": "string",
+      "enum": ["active", "draft", "deprecated"]
+    },
+    "scope": {
+      "type": "string",
+      "enum": ["global", "greenfield", "brownfield"]
+    },
+    "compliance_refs": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": ["ISO-42001", "NIST-AI-RMF", "LGPD"]
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "enforcement": {
+      "type": "string",
+      "enum": ["mandatory", "recommended"]
+    },
+    "last_reviewed": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    }
+  }
+}
