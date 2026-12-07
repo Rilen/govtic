@@ -139,6 +139,8 @@ export function OrgChart({ events, onNodeSelect }: OrgChartProps) {
     };
   }, [handleWheel, handleMouseMove, handleMouseUp, handleMouseLeave]);
 
+  const MAX_OCUPANTES_VISIVEIS = 3;
+
   const rootUnit = GOVTIC_ORG_BY_ID['GOVTIC'];
 
   // Mapa de filhos por unidade pai (construído da árvore oficial)
@@ -180,7 +182,17 @@ export function OrgChart({ events, onNodeSelect }: OrgChartProps) {
           <span className="govtic-org-sigla">{unit.sigla}</span>
           <span className="truncate max-w-[220px]">{unit.nome}</span>
           {ocupantes.length > 0 && (
-            <span className="govtic-org-ocupantes">{ocupantes.length}x</span>
+            <div className="govtic-org-ocupantes">
+              {ocupantes.slice(0, MAX_OCUPANTES_VISIVEIS).map((nome, i) => (
+                <span key={i} className="govtic-org-ocupante-item">
+                  {i > 0 && ', '}
+                  {nome}
+                </span>
+              ))}
+              {ocupantes.length > MAX_OCUPANTES_VISIVEIS && (
+                <span className="govtic-org-ocupante-mais"> +{ocupantes.length - MAX_OCUPANTES_VISIVEIS} mais</span>
+              )}
+            </div>
           )}
         </div>
         {hasChildren && (

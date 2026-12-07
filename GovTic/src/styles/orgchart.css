@@ -69,10 +69,11 @@
 
 /* -- Nó da unidade -- */
 .govtic-org-node {
-  @apply inline-flex items-center gap-2 px-3 py-2 rounded-lg border text-sm font-medium whitespace-nowrap transition-all duration-200 cursor-pointer select-none;
+  @apply inline-flex items-center gap-2 px-3 py-2 rounded-lg border text-sm font-medium transition-all duration-200 cursor-pointer select-none;
   border-width: 2px;
   background-color: var(--govtic-bg-surface);
   margin-top: 4px;
+  max-width: 260px;
 }
 .govtic-org-node:hover {
   @apply ring-2 ring-primary;
@@ -81,7 +82,14 @@
   @apply font-bold text-xs uppercase tracking-wider;
 }
 .govtic-org-node .govtic-org-ocupantes {
-  @apply text-[10px] text-gray-500 dark:text-gray-400 ml-1;
+  @apply text-[10px] text-gray-500 dark:text-gray-400 mt-1;
+  display: block;
+}
+.govtic-org-node .govtic-org-ocupante-item {
+  @apply whitespace-nowrap;
+}
+.govtic-org-node .govtic-org-ocupante-mais {
+  @apply whitespace-nowrap font-medium text-indigo-600 dark:text-indigo-400;
 }
 
 /* -- Cores por nível (conforme GOVTIC.pdf) -- */

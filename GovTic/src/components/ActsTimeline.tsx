@@ -43,7 +43,8 @@ export function ActsTimeline({ events }: ActsTimelineProps) {
   const [panStart, setPanStart] = useState({ x: 0, y: 0 });
   const [filterTipo, setFilterTipo] = useState<AtoTipo | 'todos'>('todos');
   const mermaidRef = useRef<HTMLDivElement>(null);
-  const wrapperRef = useRef<HTMLDivElement>(null);
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLDivElement>(null);
 
   const atosEvents = useMemo(
     () => events.filter((e) => e.track === 'atos_contratos'),
@@ -69,11 +70,11 @@ export function ActsTimeline({ events }: ActsTimelineProps) {
   }, []);
 
   const updateTransform = useCallback(() => {
-    if (wrapperRef.current) {
-      const el = wrapperRef.current;
-      el.style.setProperty('--acts-pan-x', `${panX}px`);
-      el.style.setProperty('--acts-pan-y', `${panY}px`);
-      el.style.setProperty('--acts-zoom', zoom.toString());
+    if (canvasRef.current) {
+      const el = canvasRef.current;
+      el.style.setProperty('--mermaid-pan-x', `${panX}px`);
+      el.style.setProperty('--mermaid-pan-y', `${panY}px`);
+      el.style.setProperty('--mermaid-zoom', zoom.toString());
     }
   }, [panX, panY, zoom]);
 
@@ -91,8 +92,8 @@ export function ActsTimeline({ events }: ActsTimelineProps) {
   }, []);
 
   const fitToScreen = useCallback(() => {
-    if (!wrapperRef.current || !mermaidRef.current) return;
-    const wrapper = wrapperRef.current;
+    if (!canvasRef.current || !mermaidRef.current) return;
+    const wrapper = canvasRef.current;
     const svg = mermaidRef.current.querySelector('svg');
     if (!svg) return;
     const wrapperRect = wrapper.getBoundingClientRect();
@@ -135,7 +136,7 @@ export function ActsTimeline({ events }: ActsTimelineProps) {
   }, [isPanning]);
 
   useEffect(() => {
-    const el = wrapperRef.current;
+    const el = viewportRef.current;
     if (!el) return;
     el.addEventListener('wheel', handleWheel, { passive: false });
     document.documentElement.addEventListener('mousemove', handleMouseMove);
@@ -170,9 +171,9 @@ export function ActsTimeline({ events }: ActsTimelineProps) {
             </p>
           </div>
         `;
-        wrapperRef.current?.style.setProperty('--acts-pan-x', '0px');
-        wrapperRef.current?.style.setProperty('--acts-pan-y', '0px');
-        wrapperRef.current?.style.setProperty('--acts-zoom', '1');
+        canvasRef.current?.style.setProperty('--mermaid-pan-x', '0px');
+        canvasRef.current?.style.setProperty('--mermaid-pan-y', '0px');
+        canvasRef.current?.style.setProperty('--mermaid-zoom', '1');
         setIsRendering(false);
         return;
       }
@@ -268,16 +269,16 @@ export function ActsTimeline({ events }: ActsTimelineProps) {
 
       <div className="flex-1 overflow-hidden relative">
         <div
-          ref={wrapperRef}
+          ref={viewportRef}
           className={cn(
             'govtic-mermaid-viewport',
             isPanning ? 'cursor-grabbing' : 'cursor-grab'
           )}
           onMouseDown={handleMouseDown}
         >
-          <div className="transform-origin-0 min-h-[400px]">
+          <div ref={canvasRef} className="govtic-mermaid-wrapper min-h-[400px]">
             {!isMermaidExpanded || atosEvents.length === 0 ? null : (
-              <div ref={mermaidRef} className="w-full h-full" />
+              <div ref={mermaidRef} className="govtic-mermaid-canvas w-full h-full" />
             )}
             {isRendering && (
               <div className="govtic-mermaid-rendering">

@@ -309,24 +309,129 @@ function similarity(a: string, b: string): number {
 }
 
 /**
+ * Linhas de lixo/cabeçalho que não são servidores reais.
+ */
+const LINHAS_RUIDO = [
+  'anexo único',
+  'riodasostras',
+  'servidor|matrícula',
+  'servidor|matricula',
+  'nome|matrícula',
+  'nome|matricula',
+  'iii|fga3|gabinete',
+];
+
+function isLinhaRuido(linha: string): boolean {
+  const lower = linha.toLowerCase().trim();
+  return LINHAS_RUIDO.some((ruido) => lower.includes(ruido));
+}
+
+/**
+ * Detecta a ação de nomeação/designação/exoneração/dispensa a partir de
+ * cabeçalhos de seção do Diário Oficial (ex.: "NOMEAÇÃO DE SERVIDOR",
+ * "EXONERAÇÃO", "DISPENSA DE FUNÇÃO GRATIFICADA").
+ */
+function detectarAcaoSecao(texto: string): NomeacaoAcao | null {
+  const lower = texto.toLowerCase();
+  const acoes: Array<{ palavra: string; acao: NomeacaoAcao }> = [
+    { palavra: 'exoneração', acao: 'Exoneração' },
+    { palavra: 'exoneracao', acao: 'Exoneração' },
+    { palavra: 'dispensa', acao: 'Dispensa' },
+    { palavra: 'dispensar', acao: 'Dispensa' },
+    { palavra: 'designação', acao: 'Designação' },
+    { palavra: 'designacao', acao: 'Designação' },
+    { palavra: 'designar', acao: 'Designação' },
+    { palavra: 'nomeação', acao: 'Nomeação' },
+    { palavra: 'nomeacao', acao: 'Nomeação' },
+    { palavra: 'nomear', acao: 'Nomeação' },
+    { palavra: 'nomeia', acao: 'Nomeação' },
+  ];
+  for (const a of acoes) {
+    if (lower.includes(a.palavra)) return a.acao;
+  }
+  return null;
+}
+
+/**
+ * Mapeia a lotação/cargo/sigla para uma unidade do organograma GOVTIC.
+ */
+function mapearUnidadeSigla(cargoFuncao: string, lotaçao?: string): string | undefined {
+  const texto = `${cargoFuncao} ${lotaçao || ''}`.toLowerCase();
+
+  // Núcleos (Nível 5)
+  if (texto.includes('niser') || texto.includes('infraestrutura de servidores'))
+    return 'NUISER';
+  if (texto.includes('nustec') || texto.includes('suporte técnico')) return 'NUSTEC';
+  if (texto.includes('nurlsi') || texto.includes('rede física'))
+    return 'NURLSI';
+  if (texto.includes('nudesa') || texto.includes('desenvolvimento de sistemas'))
+    return 'NUDESA';
+
+  // Gerências (Nível 4)
+  if (texto.includes('gessinf') || texto.includes('infraestrutura, suporte'))
+    return 'GESSINF';
+  if (texto.includes('gegenf') || texto.includes('governança e tecnologia financeira'))
+    return 'GEGTFI';
+  if (texto.includes('gestec') || texto.includes('sistemas e soluções'))
+    return 'GESTEC';
+  if (texto.includes('getae') || texto.includes('educação'))
+    return 'GETAE';
+  if (texto.includes('gesdsa') || texto.includes('saúde')) return 'GESDSA';
+
+  // Coordenadorias (Nível 3)
+  if (texto.includes('coordi') || texto.includes('transformação digital'))
+    return 'COORDI';
+  if (texto.includes('coorti') || texto.includes('inovação digital'))
+    return 'COORTI';
+
+  // Superintendências (Nível 2)
+  if (texto.includes('susti') || texto.includes('soluções de tecnologia'))
+    return 'SUSTI';
+  if (texto.includes('suprodi') || texto.includes('processos digitais'))
+    return 'SUPRODI';
+
+  // Gabinete / Subsecretaria / CGTI
+  if (texto.includes('gabinete') || texto.includes('gab ')) return 'GAB';
+  if (texto.includes('subsecretaria')) return 'SUBGOVTIC';
+  if (texto.includes('cgti') || texto.includes('comitê gestor')) return 'CGTI';
+
+  // Lotação genérica GOVTIC
+  if (texto.includes('govtic')) return 'GOVTIC';
+
+  return undefined;
+}
+
+/**
  * Extrai nomeações/designações/exonerações/dispensas estruturadas de um contexto.
- * Heurística baseada em padrões típicos de portarias de nomeação.
+ * Suporta formato tabular com pipe: NOME|MATRÍCULA/CPF|CARGO|SIMBOLOGIA|LOTAÇÃO
+ * e texto corrido de portaria.
  */
 export function extractNomeacoes(context: string, atoNormativo: string, dataPublicacao?: string): NomeacaoEstruturada[] {
   const resultados: NomeacaoEstruturada[] = [];
+  const acaoSecao = detectarAcaoSecao(context);
 
-  // Suporte a formato tabular com pipe: NOME|MATRÍCULA|CARGO|SIMBOLOGIA|LOTAÇÃO
-  const linhasTabulares = context.split(/\n/).filter((l) => l.includes('|'));
-  for (const linha of linhasTabulares) {
+  // --- Formato tabular com pipe: NOME|MATRÍCULA|CARGO|SIMBOLOGIA|LOTAÇÃO ---
+  const linhas = context.split(/\n/);
+  for (const linhaOriginal of linhas) {
+    const linha = linhaOriginal.trim();
+    if (!linha.includes('|')) continue;
+    if (isLinhaRuido(linha)) continue;
+
     const celulas = linha.split('|').map((c) => c.trim()).filter(Boolean);
-    if (celulas.length < 2) continue;
-    const nome = celulas[0] || 'Servidor não identificado';
+    if (celulas.length < 3) continue;
+
+    const nome = celulas[0];
+    // Descarta se o "nome" não parece uma pessoa física (números, siglas soltas, ruído)
+    if (!nome || nome.length < 3 || /^\d+$/.test(nome)) continue;
+    if (/^(servidor|matrícula|matricula|nome|cargo|função|funcao|lotação|lotacao|simbologia|iii|iv|v|vi|vii|viii|ix|x)$/i.test(nome))
+      continue;
+
     const matriculaCpf = celulas[1] || undefined;
     const cargoFuncao = celulas[2] || '';
     const simbologia = celulas[3] || undefined;
-    const unidadeSigla = celulas[4] || undefined;
+    const lotaçao = celulas[4] || undefined;
+    const unidadeSigla = mapearUnidadeSigla(cargoFuncao, lotaçao) || lotaçao;
 
-    const acao = detectarAcao(context);
     resultados.push({
       nome,
       matriculaCpf,
@@ -334,7 +439,7 @@ export function extractNomeacoes(context: string, atoNormativo: string, dataPubl
       simbologia,
       unidadeSigla,
       unidadeNome: undefined,
-      acao: acao ?? 'Nomeação',
+      acao: acaoSecao ?? 'Nomeação',
       atoNormativo,
       dataPublicacao,
     });
@@ -342,7 +447,7 @@ export function extractNomeacoes(context: string, atoNormativo: string, dataPubl
 
   if (resultados.length > 0) return resultados;
 
-  // Fallback: texto corrido de portaria
+  // --- Fallback: texto corrido de portaria ---
   const acoes: Array<{ palavra: string; acao: NomeacaoAcao }> = [
     { palavra: 'nomeia', acao: 'Nomeação' },
     { palavra: 'nomeação', acao: 'Nomeação' },
@@ -366,11 +471,9 @@ export function extractNomeacoes(context: string, atoNormativo: string, dataPubl
     const acaoEncontrada = acoes.find((a) => pLower.includes(a.palavra));
     if (!acaoEncontrada) continue;
 
-    // Captura possíveis simbologias (SM, CAE, CASS, FG...)
     const simbologiaMatch = parte.match(/\b(SM|CAE|CASS|CNE|FGGA|FGES|FGDA|FGA|FG3|FG2|FG1|FG)\b/gi);
     const simbologia = simbologiaMatch ? simbologiaMatch[0] : undefined;
 
-    // Nome aproximado: texto após a ação até palavras de cargo
     let nome = '';
     const idx = pLower.indexOf(acaoEncontrada.palavra);
     if (idx !== -1) {
@@ -396,33 +499,6 @@ export function extractNomeacoes(context: string, atoNormativo: string, dataPubl
   }
 
   return resultados;
-}
-
-/**
- * Detecta a ação de movimentação de equipe em um texto.
- */
-function detectarAcao(texto: string): NomeacaoAcao | null {
-  const lower = texto.toLowerCase();
-  const acoes: Array<{ palavra: string; acao: NomeacaoAcao }> = [
-    { palavra: 'nomeia', acao: 'Nomeação' },
-    { palavra: 'nomeação', acao: 'Nomeação' },
-    { palavra: 'nomeacao', acao: 'Nomeação' },
-    { palavra: 'nomear', acao: 'Nomeação' },
-    { palavra: 'exonera', acao: 'Exoneração' },
-    { palavra: 'exoneração', acao: 'Exoneração' },
-    { palavra: 'exoneracao', acao: 'Exoneração' },
-    { palavra: 'exonerar', acao: 'Exoneração' },
-    { palavra: 'designa', acao: 'Designação' },
-    { palavra: 'designação', acao: 'Designação' },
-    { palavra: 'designacao', acao: 'Designação' },
-    { palavra: 'designar', acao: 'Designação' },
-    { palavra: 'dispensa', acao: 'Dispensa' },
-    { palavra: 'dispensar', acao: 'Dispensa' },
-  ];
-  for (const a of acoes) {
-    if (lower.includes(a.palavra)) return a.acao;
-  }
-  return null;
 }
 
 /**
