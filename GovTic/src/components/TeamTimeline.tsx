@@ -50,8 +50,9 @@ export function TeamTimeline({ events }: TeamTimelineProps) {
 
   const filtered = useMemo(() => {
     return equipeEvents.filter((ev) => {
-      const acao = detectarAcao(ev.context);
-      const unidade = detectarUnidadeSigla(ev.context);
+      const nomeacoes = ev.nomeacoes;
+      const acao = nomeacoes?.[0]?.acao || detectarAcao(ev.context);
+      const unidade = nomeacoes?.[0]?.unidadeSigla || detectarUnidadeSigla(ev.context);
 
       const matchUnidade =
         filterUnidade === 'todas' || unidade === filterUnidade;
@@ -61,7 +62,11 @@ export function TeamTimeline({ events }: TeamTimelineProps) {
         !searchTerm ||
         ev.summary.toLowerCase().includes(searchTerm.toLowerCase()) ||
         ev.context.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        ev.documentFilename.toLowerCase().includes(searchTerm.toLowerCase());
+        ev.documentFilename.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        nomeacoes?.some((n) =>
+          n.nome.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          (n.matriculaCpf || '').toLowerCase().includes(searchTerm.toLowerCase())
+        );
 
       return matchUnidade && matchAcao && matchBusca;
     });
@@ -142,9 +147,14 @@ export function TeamTimeline({ events }: TeamTimelineProps) {
         ) : (
           <ul className="divide-y divide-gray-100 dark:divide-gray-700">
             {filtered.map((ev) => {
-              const acao = detectarAcao(ev.context);
-              const unidadeSigla = detectarUnidadeSigla(ev.context);
+              const nomeacoes = ev.nomeacoes;
+              const acao = nomeacoes?.[0]?.acao || detectarAcao(ev.context);
+              const unidadeSigla =
+                nomeacoes?.[0]?.unidadeSigla || detectarUnidadeSigla(ev.context);
               const unidade = GOVTIC_ORG_BY_ID[unidadeSigla || ''];
+              const nomeServidor = nomeacoes?.[0]?.nome || '';
+              const matriculaCpf = nomeacoes?.[0]?.matriculaCpf || '';
+              const cargoFuncao = nomeacoes?.[0]?.cargoFuncao || '';
               return (
                 <li key={ev.id} className="p-4 hover:bg-gray-50 dark:hover:bg-gray-700/30 transition-colors">
                   <div className="flex items-start gap-3">
@@ -173,9 +183,20 @@ export function TeamTimeline({ events }: TeamTimelineProps) {
                           {ev.referenceDate}
                         </span>
                       </div>
-                      <p className="text-sm text-gray-700 dark:text-gray-300 truncate md:max-w-[320px]">
-                        {ev.summary}
-                      </p>
+                      {nomeServidor ? (
+                        <p className="text-sm font-medium text-gray-900 dark:text-white truncate md:max-w-[320px]">
+                          {nomeServidor}
+                        </p>
+                      ) : (
+                        <p className="text-sm text-gray-700 dark:text-gray-300 truncate md:max-w-[320px]">
+                          {ev.summary}
+                        </p>
+                      )}
+                      {matriculaCpf || cargoFuncao ? (
+                        <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 truncate md:max-w-[320px]">
+                          {matriculaCpf ? `${matriculaCpf} • ` : ''}{cargoFuncao}
+                        </p>
+                      ) : null}
                       <div className="flex items-center gap-2 text-[10px] text-gray-400 mt-1">
                         {unidade && (
                           <span>

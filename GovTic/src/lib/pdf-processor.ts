@@ -240,6 +240,10 @@ function extractEvolutionEvents(
       position: block.start,
       mentionCount: block.positions.length,
       track: classifyTrack(blockText, milestoneType),
+      nomeacoes:
+        classifyTrack(blockText, milestoneType) === 'equipe'
+          ? extractNomeacoes(blockText, summary, closestDateText)
+          : undefined,
     });
   }
 
@@ -310,17 +314,50 @@ function similarity(a: string, b: string): number {
  */
 export function extractNomeacoes(context: string, atoNormativo: string, dataPublicacao?: string): NomeacaoEstruturada[] {
   const resultados: NomeacaoEstruturada[] = [];
+
+  // Suporte a formato tabular com pipe: NOME|MATRÍCULA|CARGO|SIMBOLOGIA|LOTAÇÃO
+  const linhasTabulares = context.split(/\n/).filter((l) => l.includes('|'));
+  for (const linha of linhasTabulares) {
+    const celulas = linha.split('|').map((c) => c.trim()).filter(Boolean);
+    if (celulas.length < 2) continue;
+    const nome = celulas[0] || 'Servidor não identificado';
+    const matriculaCpf = celulas[1] || undefined;
+    const cargoFuncao = celulas[2] || '';
+    const simbologia = celulas[3] || undefined;
+    const unidadeSigla = celulas[4] || undefined;
+
+    const acao = detectarAcao(context);
+    resultados.push({
+      nome,
+      matriculaCpf,
+      cargoFuncao,
+      simbologia,
+      unidadeSigla,
+      unidadeNome: undefined,
+      acao: acao ?? 'Nomeação',
+      atoNormativo,
+      dataPublicacao,
+    });
+  }
+
+  if (resultados.length > 0) return resultados;
+
+  // Fallback: texto corrido de portaria
   const acoes: Array<{ palavra: string; acao: NomeacaoAcao }> = [
     { palavra: 'nomeia', acao: 'Nomeação' },
     { palavra: 'nomeação', acao: 'Nomeação' },
     { palavra: 'nomeacao', acao: 'Nomeação' },
+    { palavra: 'nomear', acao: 'Nomeação' },
     { palavra: 'exonera', acao: 'Exoneração' },
     { palavra: 'exoneração', acao: 'Exoneração' },
     { palavra: 'exoneracao', acao: 'Exoneração' },
+    { palavra: 'exonerar', acao: 'Exoneração' },
     { palavra: 'designa', acao: 'Designação' },
     { palavra: 'designação', acao: 'Designação' },
     { palavra: 'designacao', acao: 'Designação' },
+    { palavra: 'designar', acao: 'Designação' },
     { palavra: 'dispensa', acao: 'Dispensa' },
+    { palavra: 'dispensar', acao: 'Dispensa' },
   ];
 
   const partes = context.split(/[.;\n\r]/);
@@ -330,14 +367,17 @@ export function extractNomeacoes(context: string, atoNormativo: string, dataPubl
     if (!acaoEncontrada) continue;
 
     // Captura possíveis simbologias (SM, CAE, CASS, FG...)
-    const simbologiaMatch = parte.match(/\b(SM|CAE|CASS|FGGA|FGES|FGDA|FGA|FG)\b/gi);
+    const simbologiaMatch = parte.match(/\b(SM|CAE|CASS|CNE|FGGA|FGES|FGDA|FGA|FG3|FG2|FG1|FG)\b/gi);
     const simbologia = simbologiaMatch ? simbologiaMatch[0] : undefined;
 
     // Nome aproximado: texto após a ação até palavras de cargo
     let nome = '';
-    const aposAcao = parte.slice(parte.toLowerCase().indexOf(acaoEncontrada.palavra) + acaoEncontrada.palavra.length);
-    const nomeMatch = aposAcao.match(/([A-ZÁÊÇÔ][a-zàáâãèéêìíîòóôõùúûç]+(?:\s+[A-ZÁÊÇÔ][a-zàáâãèéêìíîòóôõùúûç]+){1,4})/);
-    if (nomeMatch) nome = nomeMatch[1].trim();
+    const idx = pLower.indexOf(acaoEncontrada.palavra);
+    if (idx !== -1) {
+      const aposAcao = parte.slice(idx + acaoEncontrada.palavra.length);
+      const nomeMatch = aposAcao.match(/([A-ZÁÊÇÔ][a-zàáâãèéêìíîòóôõùúûç]+(?:\s+[A-ZÁÊÇÔ][a-zàáâãèéêìíîòóôõùúûç]+){1,4})/);
+      if (nomeMatch) nome = nomeMatch[1].trim();
+    }
 
     const cpfMatch = parte.match(/\d{3}\.\d{3}\.\d{3}-\d{2}/);
     const matriculaMatch = parte.match(/\b\d{4,12}\b/);
@@ -356,6 +396,33 @@ export function extractNomeacoes(context: string, atoNormativo: string, dataPubl
   }
 
   return resultados;
+}
+
+/**
+ * Detecta a ação de movimentação de equipe em um texto.
+ */
+function detectarAcao(texto: string): NomeacaoAcao | null {
+  const lower = texto.toLowerCase();
+  const acoes: Array<{ palavra: string; acao: NomeacaoAcao }> = [
+    { palavra: 'nomeia', acao: 'Nomeação' },
+    { palavra: 'nomeação', acao: 'Nomeação' },
+    { palavra: 'nomeacao', acao: 'Nomeação' },
+    { palavra: 'nomear', acao: 'Nomeação' },
+    { palavra: 'exonera', acao: 'Exoneração' },
+    { palavra: 'exoneração', acao: 'Exoneração' },
+    { palavra: 'exoneracao', acao: 'Exoneração' },
+    { palavra: 'exonerar', acao: 'Exoneração' },
+    { palavra: 'designa', acao: 'Designação' },
+    { palavra: 'designação', acao: 'Designação' },
+    { palavra: 'designacao', acao: 'Designação' },
+    { palavra: 'designar', acao: 'Designação' },
+    { palavra: 'dispensa', acao: 'Dispensa' },
+    { palavra: 'dispensar', acao: 'Dispensa' },
+  ];
+  for (const a of acoes) {
+    if (lower.includes(a.palavra)) return a.acao;
+  }
+  return null;
 }
 
 /**

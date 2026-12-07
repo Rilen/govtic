@@ -3,9 +3,11 @@ import type {
   GovticEntity,
   MilestoneType,
   GovticTrack,
+  NomeacaoEstruturada,
+  NomeacaoAcao,
 } from '@/lib/domain';
 
-export type { DataDiscipline, GovticEntity, MilestoneType };
+export type { DataDiscipline, GovticEntity, MilestoneType, NomeacaoEstruturada, NomeacaoAcao };
 
 export interface GovticOccurrence {
   discipline: DataDiscipline;
@@ -27,6 +29,7 @@ export interface EvolutionEvent {
   position: number;
   mentionCount: number;
   track: GovticTrack;
+  nomeacoes?: NomeacaoEstruturada[];
 }
 
 export type { GovticTrack, GOVTIC_TRACKS, GOVTIC_TRACK_LABELS } from '@/lib/domain';

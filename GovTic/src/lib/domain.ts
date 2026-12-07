@@ -337,10 +337,13 @@ export const TRACK_KEYWORDS: Record<GovticTrack, string[]> = {
     'institui', 'instituicao', 'cgti', 'comitê gestor', 'comite gestor',
   ],
   equipe: [
-    'nomeação', 'nomeacao', 'exoneração', 'exoneracao', 'designação', 'designacao',
-    'dispensa', 'cargo em comissão', 'cargo em comissao', 'função gratificada',
-    'funcao gratificada', 'sm', 'cae', 'cass', 'fgga', 'fges', 'fgda', 'fga', 'fg',
+    'nomeação', 'nomeacao', 'nomear', 'exoneração', 'exoneracao', 'exonerar',
+    'designação', 'designacao', 'designar', 'dispensa', 'dispensar',
+    'cargo em comissão', 'cargo em comissao', 'função gratificada',
+    'funcao gratificada', 'servidor público', 'servidor publico',
+    'sm', 'cae', 'cass', 'cne', 'fgda', 'fga', 'fges', 'fg3', 'fg2', 'fg1',
     'portaria gab', 'servidor', 'nomeado', 'exonerado', 'designado',
+    'membro', 'membros', 'comitê', 'comite',
   ],
   atos_contratos: [
     'contrato', 'contratação', 'contratacao', 'adesão', 'adesao', 'chamada pública',
@@ -351,11 +354,15 @@ export const TRACK_KEYWORDS: Record<GovticTrack, string[]> = {
 
 /**
  * Classifica um evento evolutivo em uma das 3 trilhas com base no resumo/contexto.
+ * Palavras de equipe (nomeação, exoneração, designação, dispensa, cargos em
+ * comissão, funções gratificadas) têm prioridade: se houver match de equipe, o
+ * evento é classificado como 'equipe' mesmo que também mencione comitês.
  */
 export function classifyTrack(context: string, milestoneType: MilestoneType): GovticTrack {
   const lower = (context + ' ' + milestoneType).toLowerCase();
   let best: GovticTrack = 'atos_contratos';
   let maxScore = 0;
+  let equipeScore = 0;
 
   for (const track of GOVTIC_TRACKS) {
     let score = 0;
@@ -364,15 +371,18 @@ export function classifyTrack(context: string, milestoneType: MilestoneType): Go
       const matches = lower.match(regex);
       if (matches) score += matches.length;
     }
+    if (track === 'equipe') equipeScore = score;
     if (score > maxScore) {
       maxScore = score;
       best = track;
     }
   }
 
-  // Reforço por tipo de marco
-  if (['Criação/Estruturação', 'Deliberação/Comitê'].includes(milestoneType)) {
-    best = 'estrutura';
+  // Equipe tem prioridade: se houver qualquer palavra de nomeação/exoneração/
+  // designação/dispensa/cargo em comissão, classifica como equipe.
+  if (equipeScore > 0) {
+    return 'equipe';
   }
+
   return best;
 }

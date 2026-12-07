@@ -77,6 +77,11 @@ export function ActsTimeline({ events }: ActsTimelineProps) {
     }
   }, [panX, panY, zoom]);
 
+  // Sincroniza as CSS Custom Properties no DOM sempre que zoom/pan mudam.
+  useEffect(() => {
+    updateTransform();
+  }, [panX, panY, zoom, updateTransform]);
+
   const zoomIn = useCallback(() => setZoom((prev) => Math.min(prev + 0.25, 4)), []);
   const zoomOut = useCallback(() => setZoom((prev) => Math.max(prev - 0.25, 0.25)), []);
   const resetZoom = useCallback(() => {
@@ -95,12 +100,11 @@ export function ActsTimeline({ events }: ActsTimelineProps) {
     if (svgRect.width <= 0 || svgRect.height <= 0) return;
     const scaleX = (wrapperRect.width - 32) / svgRect.width;
     const scaleY = (wrapperRect.height - 32) / svgRect.height;
-    const zoom = Math.min(Math.max(Math.min(scaleX, scaleY), 0.25), 4);
-    setZoom(zoom);
+    const nextZoom = Math.min(Math.max(Math.min(scaleX, scaleY), 0.25), 4);
+    setZoom(nextZoom);
     setPanX(0);
     setPanY(0);
-    updateTransform();
-  }, [updateTransform]);
+  }, []);
 
   const handleWheel = useCallback(
     (e: WheelEvent) => {
@@ -208,16 +212,16 @@ export function ActsTimeline({ events }: ActsTimelineProps) {
           <div className="flex items-center gap-2">
             <span className="govtic-mermaid-zoom-percent">{Math.round(zoom * 100)}%</span>
             <div className="govtic-mermaid-controls">
-              <button onClick={zoomOut} className="govtic-btn govtic-btn-ghost" title="Diminuir zoom">
+              <button type="button" onClick={zoomOut} className="govtic-btn govtic-btn-ghost" title="Diminuir zoom">
                 <ZoomOut className="w-3 h-3" />
               </button>
-              <button onClick={resetZoom} className="govtic-btn govtic-btn-ghost" title="Resetar zoom (100%)">
+              <button type="button" onClick={resetZoom} className="govtic-btn govtic-btn-ghost" title="Resetar zoom (100%)">
                 <RotateCw className="w-3 h-3" />
               </button>
-              <button onClick={zoomIn} className="govtic-btn govtic-btn-ghost" title="Aumentar zoom">
+              <button type="button" onClick={zoomIn} className="govtic-btn govtic-btn-ghost" title="Aumentar zoom">
                 <ZoomIn className="w-3 h-3" />
               </button>
-              <button onClick={fitToScreen} className="govtic-btn govtic-btn-ghost" title="Ajustar à tela">
+              <button type="button" onClick={fitToScreen} className="govtic-btn govtic-btn-ghost" title="Ajustar à tela">
                 <Maximize className="w-3 h-3" />
               </button>
               <button onClick={() => setIsMermaidExpanded(!isMermaidExpanded)} className="govtic-btn-ghost text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline">

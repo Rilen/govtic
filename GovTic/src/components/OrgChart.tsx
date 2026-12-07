@@ -68,6 +68,11 @@ export function OrgChart({ events, onNodeSelect }: OrgChartProps) {
     }
   }, [panX, panY, zoom]);
 
+  // Sincroniza as CSS Custom Properties no DOM sempre que zoom/pan mudam.
+  useEffect(() => {
+    updateTransform();
+  }, [panX, panY, zoom, updateTransform]);
+
   const zoomIn = useCallback(() => setZoom((prev) => Math.min(prev + 0.25, 4)), []);
   const zoomOut = useCallback(() => setZoom((prev) => Math.max(prev - 0.25, 0.25)), []);
   const resetZoom = useCallback(() => {
@@ -85,12 +90,11 @@ export function OrgChart({ events, onNodeSelect }: OrgChartProps) {
     if (treeRect.width <= 0 || treeRect.height <= 0) return;
     const scaleX = (wrapperRect.width - 32) / treeRect.width;
     const scaleY = (wrapperRect.height - 32) / treeRect.height;
-    const zoom = Math.min(Math.max(Math.min(scaleX, scaleY), 0.25), 4);
-    setZoom(zoom);
+    const nextZoom = Math.min(Math.max(Math.min(scaleX, scaleY), 0.25), 4);
+    setZoom(nextZoom);
     setPanX(0);
     setPanY(0);
-    updateTransform();
-  }, [updateTransform]);
+  }, []);
 
   const handleWheel = useCallback(
     (e: WheelEvent) => {
@@ -137,27 +141,27 @@ export function OrgChart({ events, onNodeSelect }: OrgChartProps) {
 
   const rootUnit = GOVTIC_ORG_BY_ID['GOVTIC'];
 
-  const renderChildren = (unit: GovticOrgUnit) => {
-    const children = GOVTIC_ORG_TREE.filter((u) => u.parentId === unit.id);
-    if (children.length === 0) return null;
-    return (
-      <ul key={`children-${unit.id}`} className="govtic-org-children">
-        {children.map((child) => (
-          <li key={child.id}>
-            <div className="govtic-org-sibling-line" />
-            {renderNode(child)}
-          </li>
-        ))}
-      </ul>
-    );
-  };
+  // Mapa de filhos por unidade pai (construído da árvore oficial)
+  const childrenMap = useMemo(() => {
+    const map: Record<string, GovticOrgUnit[]> = {};
+    for (const unit of GOVTIC_ORG_TREE) {
+      if (unit.parentId) {
+        if (!map[unit.parentId]) map[unit.parentId] = [];
+        map[unit.parentId].push(unit);
+      }
+    }
+    return map;
+  }, []);
 
-  const renderNode = (unit: GovticOrgUnit) => {
+  const renderSubtree = (unit: GovticOrgUnit) => {
     const ocupantes = ocupantesPorUnidade[unit.id] || [];
     const isSelected = selectedUnit?.id === unit.id;
     const nivelClass = `govtic-org-node-nivel-${unit.nivel}`;
+    const children = childrenMap[unit.id] || [];
+    const hasChildren = children.length > 0;
+
     return (
-      <div key={unit.id} className="relative">
+      <div key={unit.id} className="govtic-org-subtree flex flex-col items-center">
         <div
           className={cn(
             'focus-visible-govtic',
@@ -174,12 +178,21 @@ export function OrgChart({ events, onNodeSelect }: OrgChartProps) {
           aria-label={unit.nome}
         >
           <span className="govtic-org-sigla">{unit.sigla}</span>
-          <span className="truncate max-w-[200px]">{unit.nome}</span>
+          <span className="truncate max-w-[220px]">{unit.nome}</span>
           {ocupantes.length > 0 && (
             <span className="govtic-org-ocupantes">{ocupantes.length}x</span>
           )}
         </div>
-        {renderChildren(unit)}
+        {hasChildren && (
+          <div className="govtic-org-children">
+            {children.map((child) => (
+              <div key={child.id} className="govtic-org-child">
+                <div className="govtic-org-child-line" />
+                {renderSubtree(child)}
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     );
   };
@@ -202,16 +215,16 @@ export function OrgChart({ events, onNodeSelect }: OrgChartProps) {
           <div className="flex items-center gap-2">
             <span className="govtic-mermaid-zoom-percent">{Math.round(zoom * 100)}%</span>
             <div className="govtic-org-controls">
-              <button onClick={zoomOut} className="govtic-btn govtic-org-zoom-btn" title="Diminuir zoom">
+              <button type="button" onClick={zoomOut} className="govtic-btn govtic-org-zoom-btn" title="Diminuir zoom">
                 <ZoomOut className="w-3 h-3" />
               </button>
-              <button onClick={resetZoom} className="govtic-btn govtic-org-zoom-btn" title="Resetar zoom (100%)">
+              <button type="button" onClick={resetZoom} className="govtic-btn govtic-org-zoom-btn" title="Resetar zoom (100%)">
                 <RotateCw className="w-3 h-3" />
               </button>
-              <button onClick={zoomIn} className="govtic-btn govtic-org-zoom-btn" title="Aumentar zoom">
+              <button type="button" onClick={zoomIn} className="govtic-btn govtic-org-zoom-btn" title="Aumentar zoom">
                 <ZoomIn className="w-3 h-3" />
               </button>
-              <button onClick={fitToScreen} className="govtic-btn govtic-org-zoom-btn" title="Ajustar à tela">
+              <button type="button" onClick={fitToScreen} className="govtic-btn govtic-org-zoom-btn" title="Ajustar à tela">
                 <Maximize className="w-3 h-3" />
               </button>
             </div>
@@ -226,7 +239,7 @@ export function OrgChart({ events, onNodeSelect }: OrgChartProps) {
         <div ref={viewportRef} className={cn('govtic-org-viewport', isPanning ? 'cursor-grabbing' : 'cursor-grab')} onMouseDown={handleMouseDown}>
           <div ref={orgRef} className="govtic-org-wrapper">
             <ul ref={treeRef} className="govtic-org-tree">
-              {rootUnit ? renderNode(rootUnit) : null}
+              {rootUnit ? renderSubtree(rootUnit) : null}
             </ul>
           </div>
         </div>

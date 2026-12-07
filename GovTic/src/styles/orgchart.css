@@ -22,12 +22,49 @@
 /* -- Árvore (lista hierárquica) -- */
 .govtic-org-tree {
   @apply p-8;
+  display: flex;
+  justify-content: center;
 }
 .govtic-org-tree ul {
   @apply list-none pl-0 m-0;
 }
-.govtic-org-tree > ul {
+
+/* -- Subárvore recursiva (nó + filhos) -- */
+.govtic-org-subtree {
   @apply flex flex-col items-center;
+}
+
+/* -- Container dos filhos (linha horizontal entre irmãos) -- */
+.govtic-org-children {
+  @apply flex items-start gap-8;
+  position: relative;
+  padding-top: 28px;
+  width: 100%;
+  justify-content: center;
+}
+.govtic-org-children::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background-color: #cbd5e1;
+}
+
+/* -- Cada filho (coluna vertical: conector + nó) -- */
+.govtic-org-child {
+  @apply flex flex-col items-center;
+  position: relative;
+}
+.govtic-org-child-line {
+  position: absolute;
+  top: -28px;
+  left: 50%;
+  width: 1px;
+  height: 28px;
+  background-color: #cbd5e1;
+  transform: translateX(-50%);
 }
 
 /* -- Nó da unidade -- */
@@ -35,6 +72,7 @@
   @apply inline-flex items-center gap-2 px-3 py-2 rounded-lg border text-sm font-medium whitespace-nowrap transition-all duration-200 cursor-pointer select-none;
   border-width: 2px;
   background-color: var(--govtic-bg-surface);
+  margin-top: 4px;
 }
 .govtic-org-node:hover {
   @apply ring-2 ring-primary;
@@ -161,6 +199,8 @@
 /* -- Zoom/Pan Controls -- */
 .govtic-org-controls {
   @apply flex items-center gap-1;
+  position: relative;
+  z-index: 10;
 }
 .govtic-org-zoom-btn {
   @apply w-6 h-6 text-xs font-medium bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 rounded hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors;
