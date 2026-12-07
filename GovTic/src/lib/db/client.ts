@@ -24,7 +24,11 @@ let _sql: NeonTaggedSql | null = null;
 function getSql(): NeonTaggedSql {
   if (!_sql) {
     const connectionString = process.env.DATABASE_URL;
-    if (!connectionString || !connectionString.startsWith('postgresql://')) {
+    if (
+      !connectionString ||
+      (!connectionString.startsWith('postgresql://') &&
+        !connectionString.startsWith('postgres://'))
+    ) {
       throw new Error(
         'DATABASE_URL ausente ou inválida. Defina a connection string completa do Neon nas variáveis de ambiente (Vercel ou .env.local).'
       );
