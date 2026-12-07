@@ -140,7 +140,7 @@ export default function Dashboard() {
   }, [handleSearch]);
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
+    <div className="flex min-h-screen pt-16">
       <header className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 fixed top-0 left-0 right-0 z-50 w-full">
         <div className="w-full px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16">
@@ -269,7 +269,7 @@ export default function Dashboard() {
                 </button>
               </div>
             )}
-            <div className="space-y-8">
+            <div className="p-6 max-w-full overflow-x-hidden">
               <section aria-labelledby="upload-heading">
                 <h2 id="upload-heading" className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
                   Upload de Documento

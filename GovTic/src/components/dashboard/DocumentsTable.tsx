@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { Search, Filter, X, ChevronDown, FileText, Hash, Trash2, AlertTriangle } from 'lucide-react';
 import { cn, formatDate } from '@/lib/utils';
 import type { ProcessedDocument, DataDiscipline } from '@/types';
@@ -196,9 +196,8 @@ export function DocumentsTable({ documents, onDelete, onDeleteSelected, selected
           </thead>
           <tbody className="govtic-table-tbody">
             {filteredDocuments.map(doc => (
-              <>
+              <Fragment key={doc.id}>
                 <tr
-                  key={doc.id}
                   onClick={() => toggleRow(doc.id)}
                   className={cn(
                     'govtic-table-row',
@@ -386,7 +385,7 @@ export function DocumentsTable({ documents, onDelete, onDeleteSelected, selected
                     </td>
                   </tr>
                 )}
-              </>
+              </Fragment>
             ))}
           </tbody>
         </table>

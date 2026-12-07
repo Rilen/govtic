@@ -3,6 +3,26 @@
    Estrutura de páginas, header, sidebar, main, cards e seções
    ========================================================================== */
 
+/* -- Base / Comportamento global -- */
+html {
+  -webkit-text-size-adjust: 100%;
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 /* -- Header Institucional -- */
 .govtic-header {
   @apply sticky top-0 z-50 border-b border-gray-200 dark:border-gray-700;

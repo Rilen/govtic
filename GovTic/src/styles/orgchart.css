@@ -134,36 +134,6 @@
   color: #d97706;
 }
 
-/* -- Conectores hierárquicos (linhas verticais/horizontais) -- */
-.govtic-org-children {
-  @apply relative mt-4;
-}
-.govtic-org-children::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 50%;
-  width: 1px;
-  height: 24px;
-  background-color: #cbd5e1;
-  transform: translateX(-50%);
-}
-.govtic-org-children > ul {
-  @apply flex flex-col items-center gap-4;
-}
-.govtic-org-children > ul > li > .govtic-org-node {
-  @apply relative;
-}
-
-/* -- Linha horizontal entre irmãos -- */
-.govtic-org-sibling-line {
-  position: absolute;
-  top: -24px;
-  left: 50%;
-  border-top: 1px solid #cbd5e1;
-  transform: translateX(-50%);
-}
-
 /* -- Estado vazio -- */
 .govtic-org-empty {
   @apply flex flex-col items-center justify-center h-full p-8 text-center;

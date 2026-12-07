@@ -178,7 +178,7 @@
 
 /* -- Button Pattern -- */
 .govtic-btn {
-  @apply px-4 py-2 text-xs font-medium rounded hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors;
+  @apply px-4 py-2 text-xs font-medium rounded hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 focus-visible:ring-offset-white dark:focus-visible:ring-offset-gray-800;
 }
 .govtic-btn-primary {
   @apply bg-indigo-50 dark:bg-indigo-900/30 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/50;
@@ -234,38 +234,6 @@
   @apply flex items-center gap-2 text-[10px] text-gray-400 mt-1;
 }
 
-/* -- Mermaid Viewport Pattern -- */
-.govtic-mermaid-viewport {
-  @apply w-full min-h-[400px] bg-white dark:bg-gray-900 rounded-lg border border-gray-200 dark:border-gray-700 p-4 overflow-auto;
-  touch-action: none;
-}
-
-.govtic-mermaid-wrapper {
-  position: relative;
-  transform-origin: 0 0;
-  min-height: 400px;
-}
-.govtic-mermaid-wrapper {
-  position: relative;
-  transform-origin: 0 0;
-  min-height: 400px;
-}
-.govtic-mermaid-rendering {
-  @apply absolute inset-0 flex items-center justify-center bg-white/80 dark:bg-gray-900/80 z-10;
-}
-.govtic-mermaid-empty {
-  @apply flex flex-col items-center justify-center h-full p-8;
-}
-.govtic-mermaid-empty-icon {
-  @apply w-12 h-12 text-gray-300 dark:text-gray-600 mb-4;
-}
-.govtic-mermaid-empty-title {
-  @apply text-gray-900 dark:text-white font-medium mb-2;
-}
-.govtic-mermaid-empty-desc {
-  @apply text-gray-500 dark:text-gray-400 text-sm max-w-xs text-center;
-}
-
 /* -- Timeline List Pattern -- */
 .govtic-timeline-list {
   @apply h-0 overflow-y-auto bg-white dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700;
@@ -279,7 +247,7 @@
 
 /* -- Upload Zone Pattern -- */
 .govtic-upload-zone {
-  @apply relative border-2 border-dashed rounded-xl p-8 text-center transition-all duration-200;
+  @apply relative border-2 border-dashed rounded-xl p-8 text-center transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-gray-900;
   background-color: var(--govtic-bg-surface);
 }
 .govtic-upload-zone.drag-active {
