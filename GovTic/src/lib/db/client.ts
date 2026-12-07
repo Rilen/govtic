@@ -24,6 +24,13 @@ let _sql: NeonTaggedSql | null = null;
 function getSql(): NeonTaggedSql {
   if (!_sql) {
     const connectionString = process.env.DATABASE_URL;
+    
+    // LOG TEMPORÁRIO — remover depois
+    console.error('[NEON DEBUG] DATABASE_URL length:', connectionString?.length ?? 0);
+    console.error('[NEON DEBUG] DATABASE_URL startsWith postgresql://:', connectionString?.startsWith('postgresql://'));
+    console.error('[NEON DEBUG] DATABASE_URL startsWith postgres://:', connectionString?.startsWith('postgres://'));
+    console.error('[NEON DEBUG] DATABASE_URL first 30 chars:', connectionString?.slice(0, 30) ?? 'undefined');
+
     if (
       !connectionString ||
       (!connectionString.startsWith('postgresql://') &&
