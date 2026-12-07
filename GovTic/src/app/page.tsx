@@ -141,7 +141,7 @@ export default function Dashboard() {
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
-      <header className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 sticky top-0 z-50">
+      <header className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 fixed top-0 left-0 right-0 z-50 w-full">
         <div className="w-full px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16">
             <div className="flex items-center gap-3">
@@ -207,21 +207,7 @@ export default function Dashboard() {
         </div>
       </header>
 
-      <main className="w-full px-4 sm:px-6 lg:px-8 py-8">
-        {docsError && (
-          <div className="mb-6 p-4 rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 flex items-center gap-3">
-            <AlertTriangle className="w-5 h-5 text-red-600 dark:text-red-400 flex-shrink-0" />
-            <p className="text-red-700 dark:text-red-300 text-sm">{docsError}</p>
-            <button
-              onClick={handleRefresh}
-              className="ml-auto text-sm text-red-600 dark:text-red-400 hover:underline"
-            >
-              Tentar novamente
-            </button>
-          </div>
-        )}
-
-        <div className="flex h-full">
+      <div className="flex pt-16">
           <aside
             className={cn(
               'fixed left-0 top-16 z-20 h-[calc(100vh-4rem)] transition-all duration-300 ease-in-out overflow-hidden border-r border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800',
@@ -270,7 +256,19 @@ export default function Dashboard() {
             </div>
           </aside>
 
-          <div className={cn('flex-1 transition-all duration-300 ease-in-out', sidebarOpen ? 'ml-60' : 'ml-16')}>
+          <main className={cn("flex-1 transition-all duration-300 ease-in-out", sidebarOpen ? "ml-60" : "ml-16")}>
+            {docsError && (
+              <div className="mb-6 p-4 rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 flex items-center gap-3">
+                <AlertTriangle className="w-5 h-5 text-red-600 dark:text-red-400 flex-shrink-0" />
+                <p className="text-red-700 dark:text-red-300 text-sm">{docsError}</p>
+                <button
+                  onClick={handleRefresh}
+                  className="ml-auto text-sm text-red-600 dark:text-red-400 hover:underline"
+                >
+                  Tentar novamente
+                </button>
+              </div>
+            )}
             <div className="space-y-8">
               <section aria-labelledby="upload-heading">
                 <h2 id="upload-heading" className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
@@ -463,9 +461,8 @@ export default function Dashboard() {
                 </section>
               )}
             </div>
-          </div>
+          </main>
         </div>
-      </main>
 
       <footer className="bg-white dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700 mt-12">
         <div className="w-full px-4 sm:px-6 lg:px-8 py-4">
