@@ -12,7 +12,7 @@
 import { neon } from '@neondatabase/serverless';
 
 // O Neon é usado exclusivamente como tagged template (sql`...`) em todo o projeto.
-// Tipamos o proxy para que o resultado do tagged template seja any[], permitindo
+// Tipamos para que o resultado do tagged template seja any[], permitindo
 // .map() e atribuições implícitas nos repositories sem alterar nenhum outro arquivo.
 type NeonTaggedSql = (
   strings: TemplateStringsArray,
@@ -34,16 +34,12 @@ function getSql(): NeonTaggedSql {
   return _sql;
 }
 
-// Proxy para manter a API atual (sql`...`) sem precisar mudar todos os arquivos que importam `sql`
-export const sql = new Proxy({} as NeonTaggedSql, {
-  get(_target, prop: keyof NeonTaggedSql) {
-    const real = getSql();
-    return Reflect.get(real, prop, real);
-  },
-  apply(_target, thisArg: unknown, args: Parameters<NeonTaggedSql>) {
-    return Reflect.apply(getSql(), thisArg, args);
-  },
-});
+// Função direta que mantém a API sql`...` sem precisar mudar todos os arquivos
+// que importam `sql`. Ao ser chamada como tagged template, inicializa o cliente
+// lazy (se ainda não foi) e delega ao cliente Neon real.
+export const sql = ((strings: TemplateStringsArray, ...values: unknown[]) => {
+  return getSql()(strings, ...values);
+}) as NeonTaggedSql;
 
 export let isSchemaInitialized = false;
 
