@@ -36,8 +36,10 @@ export default function Dashboard() {
   const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Carrega dados iniciais (useDocuments e useTimeline já fazem isso via useEffect)
-  // Sincroniza erro de documentos com estado local
-  if (docsError) setError(docsError);
+  // Sincroniza erro de documentos com estado local (apenas após o render)
+  useEffect(() => {
+    if (docsError) setError(docsError);
+  }, [docsError]);
 
   useEffect(() => {
     // Atalho de teclado: / ou Ctrl+K / Cmd+K para focar a busca global
