@@ -9,3 +9,11 @@
 import { neon } from '@neondatabase/serverless';
 
 export const sql = neon(process.env.DATABASE_URL!);
+
+/** Flag em memória para evitar re-inicializar o schema em cada operação. */
+export let isSchemaInitialized = false;
+
+/** Marca o schema como inicializado (chamado após initSchema sucesso). */
+export function markSchemaInitialized(): void {
+  isSchemaInitialized = true;
+}

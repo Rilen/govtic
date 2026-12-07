@@ -5,14 +5,15 @@
  * Sem classificação, sem Mermaid, sem lógica de negócio.
  */
 
-import { sql } from '../client';
+import { sql, isSchemaInitialized, markSchemaInitialized } from '../client';
 import type {
   DashboardStats,
   DataDiscipline,
 } from '@/types';
 
-/** Inicializa o esquema (idempotente). Chamado uma vez por requisição. */
+/** Inicializa o esquema (idempotente). Chamado uma vez por processo. */
 export async function initSchema(): Promise<void> {
+  if (isSchemaInitialized) return;
   await sql`
     CREATE TABLE IF NOT EXISTS documents (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -72,6 +73,8 @@ export async function initSchema(): Promise<void> {
   } catch {
     // pg_trgm pode não estar disponível em todos os planos Neon
   }
+
+  markSchemaInitialized();
 }
 
 /** Lista documentos com metadados (sem full_text para economizar banda). */

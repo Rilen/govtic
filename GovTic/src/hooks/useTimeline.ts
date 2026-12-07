@@ -32,18 +32,7 @@ export function useTimeline() {
     load();
   }, [load]);
 
-  const refresh = useCallback(async () => {
-    try {
-      setLoading(true);
-      const { events: evts, mermaidDiagram } = await getTimelineData();
-      setEvents(evts);
-      setMermaidDiagram(mermaidDiagram);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Erro desconhecido');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const refresh = load;
 
   return { events, mermaidDiagram, loading, error, refresh };
 }

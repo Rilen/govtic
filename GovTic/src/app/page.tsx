@@ -25,7 +25,6 @@ export default function Dashboard() {
   const [selectedDiscipline, setSelectedDiscipline] = useState<DataDiscipline | 'all'>('all');
   const [activeTab, setActiveTab] = useState<'estrutura' | 'equipe' | 'atos_contratos'>('estrutura');
   const [isUploading, setIsUploading] = useState(false);
-  const [error, setError] = useState<string | null>(docsError || null);
 
   const searchInputRef = useRef<HTMLInputElement>(null);
 
@@ -34,12 +33,6 @@ export default function Dashboard() {
 
   // Debounce para busca local (filtro de disciplina na tabela)
   const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  // Carrega dados iniciais (useDocuments e useTimeline já fazem isso via useEffect)
-  // Sincroniza erro de documentos com estado local (apenas após o render)
-  useEffect(() => {
-    if (docsError) setError(docsError);
-  }, [docsError]);
 
   useEffect(() => {
     // Atalho de teclado: / ou Ctrl+K / Cmd+K para focar a busca global
@@ -78,7 +71,6 @@ export default function Dashboard() {
   }, [refreshDocs, refreshTimeline]);
 
   const handleRefresh = useCallback(async () => {
-    setError(null);
     await refreshDocs();
     await refreshTimeline();
   }, [refreshDocs, refreshTimeline]);
@@ -192,10 +184,10 @@ export default function Dashboard() {
       </header>
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {error && (
+        {docsError && (
           <div className="mb-6 p-4 rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 flex items-center gap-3">
             <AlertTriangle className="w-5 h-5 text-red-600 dark:text-red-400 flex-shrink-0" />
-            <p className="text-red-700 dark:text-red-300 text-sm">{error}</p>
+            <p className="text-red-700 dark:text-red-300 text-sm">{docsError}</p>
             <button
               onClick={handleRefresh}
               className="ml-auto text-sm text-red-600 dark:text-red-400 hover:underline"
