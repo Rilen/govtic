@@ -4,7 +4,8 @@ import { useMemo, useState } from 'react';
 import { FileText, Filter, Search, User, ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { EvolutionEvent } from '@/types';
-import { GOVTIC_ORG_TREE, GOVTIC_ORG_BY_ID, GOVTIC_TRACK_LABELS } from '@/lib/domain';
+import { GOVTIC_ORG_TREE, GOVTIC_ORG_BY_ID } from '@/lib/domain';
+import { GOVTIC_TRACK_LABELS } from '@/types';
 
 type NomeacaoAcao = 'Nomeação' | 'Designação' | 'Exoneração' | 'Dispensa';
 
@@ -102,7 +103,7 @@ export function TeamTimeline({ events }: TeamTimelineProps) {
               className="govtic-select"
             >
               <option value="todas">Todas unidades</option>
-              {GOVTIC_ORG_TREE.map((u) => (
+              {GOVTIC_ORG_TREE.map((u: typeof GOVTIC_ORG_TREE[number]) => (
                 <option key={u.id} value={u.sigla}>
                   {u.sigla} — {u.nome.split('(')[0].trim()}
                 </option>

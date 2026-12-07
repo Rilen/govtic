@@ -1,28 +1,33 @@
+/**
+ * @module app/api/documents/[id]/route
+ *
+
+ * Deleta um documento via documentService.
+ */
+
 import { NextResponse, NextRequest } from 'next/server';
-import { initDatabase, deleteDocument } from '@/lib/db';
+import { removeDocument } from '@/lib/services/documentService';
 
 export async function DELETE(
   request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: { params: Promise<{ id: string }> },
 ): Promise<NextResponse> {
   try {
-    await initDatabase();
-
     const { id } = await params;
 
     if (!id) {
       return NextResponse.json(
         { success: false, error: 'ID do documento não fornecido' },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
-    const deleted = await deleteDocument(id);
+    const deleted = await removeDocument(id);
 
     if (!deleted) {
       return NextResponse.json(
         { success: false, error: 'Documento não encontrado' },
-        { status: 404 }
+        { status: 404 },
       );
     }
 
@@ -38,7 +43,7 @@ export async function DELETE(
     console.error('Erro ao excluir documento:', error);
     return NextResponse.json(
       { success: false, error: 'Erro interno do servidor ao excluir documento' },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

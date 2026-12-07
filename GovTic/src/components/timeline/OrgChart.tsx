@@ -4,7 +4,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FileText, ZoomIn, ZoomOut, RotateCw, Maximize } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { EvolutionEvent } from '@/types';
-import { GOVTIC_ORG_TREE, GOVTIC_ORG_BY_ID, GOVTIC_TRACK_COLORS, type GovticOrgUnit } from '@/lib/domain';
+import {
+  GOVTIC_ORG_TREE,
+  GOVTIC_ORG_BY_ID,
+  GOVTIC_TRACK_COLORS,
+  type GovticOrgUnit,
+} from '@/lib/domain';
 
 interface OrgChartProps {
   events: EvolutionEvent[];

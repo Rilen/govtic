@@ -6,7 +6,7 @@ import { FileText, ZoomIn, ZoomOut, RotateCw, Maximize, Loader2 } from 'lucide-r
 import { cn } from '@/lib/utils';
 import { generateMermaidDiagram } from '@/lib/mermaid-builder';
 import type { EvolutionEvent } from '@/types';
-import { GOVTIC_TRACK_LABELS } from '@/lib/domain';
+import { GOVTIC_TRACK_LABELS } from '@/types';
 
 type AtoTipo = 'Contratos & Adesões' | 'Portarias de Fiscalização' | 'Decretos & Normativos' | 'Chamadas Públicas & Atas' | 'Outros';
 

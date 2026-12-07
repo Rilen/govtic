@@ -1,75 +1,68 @@
+/**
+ * @module app/api/upload/route
+ *
+ * Recebe texto já extraído no cliente (pdf.js) e delega o processamento
+ * ao documentService. Não chama sql nem pdf-parse diretamente.
+ */
+
 import { NextRequest, NextResponse } from 'next/server';
-import { processPdf, validatePdfFile, processExtractedText } from '@/lib/pdf-processor';
-import { saveDocument, initDatabase } from '@/lib/db';
+import { processAndSaveDocument } from '@/lib/services/documentService';
 import type { UploadResponse, UploadRequest } from '@/types';
 
 export async function POST(request: NextRequest): Promise<NextResponse<UploadResponse>> {
   try {
-    await initDatabase();
-
     const contentType = request.headers.get('content-type') || '';
 
-    // Handle JSON payload (client-side PDF extraction for large files)
+    // JSON payload (cliente já extraiu o texto via pdf.js)
     if (contentType.includes('application/json')) {
       const body: UploadRequest = await request.json();
 
       if (!body.extractedText || !body.fileName) {
         return NextResponse.json(
           { success: false, error: 'Campos obrigatórios ausentes: fileName e extractedText' },
-          { status: 400 }
+          { status: 400 },
         );
       }
 
-      const processedDoc = processExtractedText(body.extractedText, body.fileName);
-      const savedDoc = await saveDocument(processedDoc);
+      const document = await processAndSaveDocument(body.fileName, body.extractedText);
 
-      return NextResponse.json({
-        success: true,
-        document: savedDoc,
-      }, {
-        headers: {
-          'Cache-Control': 'no-store',
-        },
-      });
+      return NextResponse.json(
+        { success: true, document },
+        { headers: { 'Cache-Control': 'no-store' } },
+      );
     }
 
-    // Handle multipart/form-data (traditional file upload for small PDFs)
+    // multipart/form-data (arquivo + texto extraído pelo cliente)
     const formData = await request.formData();
     const file = formData.get('file') as File | null;
+    const extractedText = (formData.get('extractedText') as string) || '';
 
     if (!file) {
       return NextResponse.json(
         { success: false, error: 'Nenhum arquivo enviado' },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
-    const validation = validatePdfFile(file);
-    if (!validation.valid) {
+    if (!extractedText) {
       return NextResponse.json(
-        { success: false, error: validation.error },
-        { status: 400 }
+        { success: false, error: 'extractedText é obrigatório (extraído client-side via pdf.js)' },
+        { status: 400 },
       );
     }
 
-    const buffer = Buffer.from(await file.arrayBuffer());
-    const processedDoc = await processPdf(buffer, file.name);
-    const savedDoc = await saveDocument(processedDoc);
+    const document = await processAndSaveDocument(file.name, extractedText);
 
-      return NextResponse.json({
-        success: true,
-        document: savedDoc,
-      }, {
-        headers: {
-          'Cache-Control': 'no-store',
-        },
-      });
+    return NextResponse.json(
+      { success: true, document },
+      { headers: { 'Cache-Control': 'no-store' } },
+    );
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : 'Erro interno ao processar o upload';
     console.error('Erro no upload:', errMsg, error);
     return NextResponse.json(
       { success: false, error: errMsg },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

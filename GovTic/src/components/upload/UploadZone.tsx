@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils';
 import type { ProcessedDocument, UploadResponse, UploadRequest } from '@/types';
 import {
   extractTextFromPdf,
-} from '@/lib/client-pdf-extractor';
+} from '@/lib/pdf/extractor';
 
 interface UploadZoneProps {
   onUploadComplete?: (docs: ProcessedDocument[]) => void;

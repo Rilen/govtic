@@ -1,124 +1,43 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { RefreshCw, Loader2, AlertTriangle, Search as SearchIcon, X } from 'lucide-react';
-import { StatsCards } from '@/components/StatsCards';
-import { DocumentsTable } from '@/components/DocumentsTable';
-import { UploadZone } from '@/components/UploadZone';
-import { OrgChart } from '@/components/OrgChart';
-import { TeamTimeline } from '@/components/TeamTimeline';
-import { ActsTimeline } from '@/components/ActsTimeline';
 import { cn } from '@/lib/utils';
-import type { ProcessedDocument, DashboardStats, EvolutionEvent, DataDiscipline } from '@/types';
-
-type SearchResult = {
-  type: 'event' | 'document' | 'occurrence';
-  id: string;
-  documentId: string;
-  documentFilename: string;
-  referenceDate: string | null;
-  snippet: string;
-  highlightedSnippet: string;
-  milestoneType: string | null;
-  entities: string[];
-  discipline: string | null;
-  context: string | null;
-  position: number | null;
-  uploadDate: string | null;
-};
-
-type SearchResponse = {
-  query: string;
-  results: SearchResult[];
-  total: number;
-  dateRange: { start: string | null; end: string | null };
-};
+import {
+  useDocuments,
+} from '@/hooks/useDocuments';
+import { useTimeline } from '@/hooks/useTimeline';
+import { useSearch } from '@/hooks/useSearch';
+import { StatsCards } from '@/components/dashboard/StatsCards';
+import { DocumentsTable } from '@/components/dashboard/DocumentsTable';
+import { UploadZone } from '@/components/upload/UploadZone';
+import { OrgChart } from '@/components/timeline/OrgChart';
+import { TeamTimeline } from '@/components/timeline/TeamTimeline';
+import { ActsTimeline } from '@/components/timeline/ActsTimeline';
+import type { DataDiscipline } from '@/types';
 
 export default function Dashboard() {
-  const [documents, setDocuments] = useState<ProcessedDocument[]>([]);
-  const [stats, setStats] = useState<DashboardStats>({
-    totalDocuments: 0,
-    totalGovticMentions: 0,
-    disciplineDistribution: {
-      'Análise de Dados': 0,
-      'Ciência de Dados': 0,
-      'Arquitetura de Dados': 0,
-      'Engenharia de Dados': 0,
-    },
-  });
-  const [timelineEvents, setTimelineEvents] = useState<EvolutionEvent[]>([]);
-  const [timelineLoading, setTimelineLoading] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isUploading, setIsUploading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { documents, stats, loading: docsLoading, error: docsError, refresh: refreshDocs } = useDocuments();
+  const { events: timelineEvents, loading: timelineLoading, refresh: refreshTimeline } = useTimeline();
+  const { results: searchResults, loading: searchLoading, search: handleSearch, clear: clearSearch } = useSearch();
+
   const [globalSearchTerm, setGlobalSearchTerm] = useState('');
   const [selectedDiscipline, setSelectedDiscipline] = useState<DataDiscipline | 'all'>('all');
   const [activeTab, setActiveTab] = useState<'estrutura' | 'equipe' | 'atos_contratos'>('estrutura');
-  const [searchResults, setSearchResults] = useState<SearchResponse>({
-    query: '',
-    results: [],
-    total: 0,
-    dateRange: { start: null, end: null },
-  });
-  const [searchLoading, setSearchLoading] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
+  const [error, setError] = useState<string | null>(docsError || null);
 
-  // Compute entity counts dynamically from timeline events
-  const entityCounts = useMemo(() => {
-    const counts: Record<string, number> = {};
-    for (const event of timelineEvents) {
-      for (const entity of event.entities) {
-        counts[entity] = (counts[entity] || 0) + 1;
-      }
-    }
-    return Object.entries(counts)
-      .sort(([, a], [, b]) => b - a)
-      .map(([entity, count]) => ({ entity, count }));
-  }, [timelineEvents]);
-
-  // Debounce e AbortController para busca otimizada
-  const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const searchAbortRef = useRef<AbortController | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   // Status de conexão e sincronização com o banco
   const [isOnline, setIsOnline] = useState<boolean | null>(null);
-  const [lastSync, setLastSync] = useState<string | null>(null);
 
-  const fetchData = async () => {
-    try {
-      setError(null);
-      const [docResponse, timelineResponse] = await Promise.all([
-        fetch('/api/documents'),
-        fetch('/api/timeline'),
-      ]);
-      if (!docResponse.ok) throw new Error('Erro ao carregar documentos');
-      if (!timelineResponse.ok) throw new Error('Erro ao carregar timeline');
-      const docData = await docResponse.json();
-      const timelineData = await timelineResponse.json();
-      setDocuments(docData.documents || []);
-      setTimelineEvents(timelineData.events || []);
-      setStats(docData.stats || {
-        totalDocuments: 0,
-        totalGovticMentions: 0,
-        disciplineDistribution: {
-          'Análise de Dados': 0,
-          'Ciência de Dados': 0,
-          'Arquitetura de Dados': 0,
-          'Engenharia de Dados': 0,
-        },
-      });
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Erro desconhecido');
-    } finally {
-      setIsLoading(false);
-      setTimelineLoading(false);
-      setLastSync(new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }));
-    }
-  };
+  // Debounce para busca local (filtro de disciplina na tabela)
+  const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useEffect(() => {
-    fetchData();
-  }, []);
+  // Carrega dados iniciais (useDocuments e useTimeline já fazem isso via useEffect)
+  // Sincroniza erro de documentos com estado local
+  if (docsError) setError(docsError);
 
   useEffect(() => {
     // Atalho de teclado: / ou Ctrl+K / Cmd+K para focar a busca global
@@ -150,152 +69,57 @@ export default function Dashboard() {
     };
   }, []);
 
-  useEffect(() => {
-    return () => {
-      if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
-      if (searchAbortRef.current) searchAbortRef.current.abort();
-    };
-  }, []);
-
-  const handleSearch = useCallback((term: string) => {
-    setGlobalSearchTerm(term);
-
-    // Cancelar requisição anterior se existir
-    if (searchAbortRef.current) {
-      searchAbortRef.current.abort();
-    }
-
-    // Limpar debounce anterior
-    if (searchDebounceRef.current) {
-      clearTimeout(searchDebounceRef.current);
-    }
-
-    // Debounce: aguardar 400ms após parar de digitar
-    searchDebounceRef.current = setTimeout(async () => {
-      const trimmed = term.trim();
-
-      // Exigir mínimo 3 caracteres para disparar busca
-      if (trimmed.length < 3) {
-        setSearchResults({
-          query: '',
-          results: [],
-          total: 0,
-          dateRange: { start: null, end: null },
-        });
-        setSearchLoading(false);
-        return;
-      }
-
-      setSearchLoading(true);
-      searchAbortRef.current = new AbortController();
-
-      try {
-        const res = await fetch(`/api/search?q=${encodeURIComponent(trimmed)}`, {
-          signal: searchAbortRef.current.signal,
-        });
-        if (!res.ok) throw new Error('Erro na busca');
-        const data = await res.json();
-        setSearchResults(data);
-      } catch (err) {
-        if (err instanceof DOMException && err.name === 'AbortError') {
-          // Requisição cancelada, ignorar
-          return;
-        }
-        console.error('Erro na busca:', err);
-      } finally {
-        setSearchLoading(false);
-      }
-    }, 400);
-  }, []);
-
-  const handleClearSearch = () => {
-    if (searchDebounceRef.current) {
-      clearTimeout(searchDebounceRef.current);
-    }
-    if (searchAbortRef.current) {
-      searchAbortRef.current.abort();
-    }
-    setGlobalSearchTerm('');
-    setSearchResults({
-      query: '',
-      results: [],
-      total: 0,
-      dateRange: { start: null, end: null },
-    });
-  };
-
-  const handleUploadComplete = (docs: ProcessedDocument[]) => {
-    setDocuments(prev => [...docs, ...prev]);
-    setStats(prev => {
-      const newDocs = docs.length;
-      const newMentions = docs.reduce((sum, d) => sum + d.govticCount, 0);
-      const newDistribution = { ...prev.disciplineDistribution };
-      docs.forEach(doc => {
-        newDistribution['Análise de Dados'] += doc.disciplineCounts['Análise de Dados'] || 0;
-        newDistribution['Ciência de Dados'] += doc.disciplineCounts['Ciência de Dados'] || 0;
-        newDistribution['Arquitetura de Dados'] += doc.disciplineCounts['Arquitetura de Dados'] || 0;
-        newDistribution['Engenharia de Dados'] += doc.disciplineCounts['Engenharia de Dados'] || 0;
-      });
-      return {
-        totalDocuments: prev.totalDocuments + newDocs,
-        totalGovticMentions: prev.totalGovticMentions + newMentions,
-        disciplineDistribution: newDistribution,
-      };
-    });
+  const handleUploadComplete = useCallback(async () => {
     setIsUploading(false);
-    // Refresh timeline to include new events (bypass cache with timestamp)
-    setTimelineLoading(true);
-    const ts = Date.now();
-    fetch(`/api/timeline?t=${ts}`, { cache: 'no-store' })
-      .then(res => res.json())
-      .then(data => {
-        setTimelineEvents(data.events || []);
-        setTimelineLoading(false);
-      });
-  };
+    await refreshDocs();
+    await refreshTimeline();
+  }, [refreshDocs, refreshTimeline]);
 
-  const handleRefresh = async () => {
-    setIsLoading(true);
-    await fetchData();
-  };
+  const handleRefresh = useCallback(async () => {
+    setError(null);
+    await refreshDocs();
+    await refreshTimeline();
+  }, [refreshDocs, refreshTimeline]);
 
-  const handleReprocess = async () => {
-    setTimelineLoading(true);
+  const handleReprocess = useCallback(async () => {
     try {
       const res = await fetch('/api/reprocess', { method: 'POST' });
       const data = await res.json();
       if (data.success) {
-        // Refresh timeline data (bypass cache)
-        const ts = Date.now();
-        const timelineRes = await fetch(`/api/timeline?t=${ts}`, { cache: 'no-store' });
-        const timelineData = await timelineRes.json();
-        setTimelineEvents(timelineData.events || []);
+        await refreshDocs();
+        await refreshTimeline();
       }
     } catch (err) {
       console.error('Erro no reprocessamento:', err);
-    } finally {
-      setTimelineLoading(false);
     }
-  };
+  }, [refreshDocs, refreshTimeline]);
 
-  const handleDeleteDocument = async (id: string) => {
+  const handleDeleteDocument = useCallback(async (id: string) => {
     try {
       const res = await fetch(`/api/documents/${id}`, { method: 'DELETE' });
       if (!res.ok) throw new Error('Erro ao excluir documento');
       const data = await res.json();
       if (data.success) {
-        // Remove document from local state
-        setDocuments(prev => prev.filter(doc => doc.id !== id));
-        // Refresh timeline since events were cascade-deleted (bypass cache)
-        const ts = Date.now();
-        const timelineRes = await fetch(`/api/timeline?t=${ts}`, { cache: 'no-store' });
-        const timelineData = await timelineRes.json();
-        setTimelineEvents(timelineData.events || []);
+        await refreshDocs();
+        await refreshTimeline();
       }
     } catch (err) {
       console.error('Erro ao excluir documento:', err);
     }
-  };
+  }, [refreshDocs, refreshTimeline]);
+
+  const handleClearSearch = useCallback(() => {
+    if (searchDebounceRef.current) {
+      clearTimeout(searchDebounceRef.current);
+    }
+    setGlobalSearchTerm('');
+    clearSearch();
+  }, [clearSearch]);
+
+  const handleSearchChange = useCallback((term: string) => {
+    setGlobalSearchTerm(term);
+    handleSearch(term);
+  }, [handleSearch]);
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
@@ -326,14 +150,11 @@ export default function Dashboard() {
                   <span className={cn('text-gray-600 dark:text-gray-300', !isOnline && 'font-medium')}>
                     {isOnline ? 'Online' : 'Offline'}
                   </span>
-                  {lastSync && (
-                    <span className="text-gray-400">• Sincronizado {lastSync}</span>
-                  )}
                 </div>
               )}
               <button
                 onClick={handleRefresh}
-                disabled={isLoading}
+                disabled={docsLoading || timelineLoading}
                 className={cn(
                   'p-2 rounded-lg transition-colors',
                   'text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200',
@@ -342,7 +163,7 @@ export default function Dashboard() {
                 )}
                 aria-label="Atualizar dados"
               >
-                <RefreshCw className={cn('w-5 h-5', isLoading && 'animate-spin')} />
+                <RefreshCw className={cn('w-5 h-5', (docsLoading || timelineLoading) && 'animate-spin')} />
               </button>
               <div className="relative hidden sm:block">
                 <SearchIcon className="absolute left-2 top-1/2 -translate-y-1/2 w-3 h-3 text-gray-400" />
@@ -351,12 +172,12 @@ export default function Dashboard() {
                   type="text"
                   placeholder="Buscar na trajetória..."
                   value={globalSearchTerm}
-                  onChange={(e) => handleSearch(e.target.value)}
+                  onChange={(e) => handleSearchChange(e.target.value)}
                   className="w-48 text-xs pl-7 pr-2 py-1.5 border border-gray-200 dark:border-gray-600 rounded bg-white dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-indigo-500"
                 />
                 {globalSearchTerm && (
                   <button
-                    onClick={() => handleClearSearch()}
+                    onClick={handleClearSearch}
                     className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
                   >
                     <X className="w-3 h-3" />
@@ -577,7 +398,7 @@ export default function Dashboard() {
 
           <aside className="space-y-6">
             <StatsCards stats={stats} onFilterDiscipline={setSelectedDiscipline} />
-            
+
             <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 p-5">
               <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-3">
                 Como funciona
@@ -616,7 +437,7 @@ export default function Dashboard() {
                   { name: 'Ciência de Dados', color: 'purple', desc: 'ML, modelos, experimentação, NLP' },
                   { name: 'Arquitetura de Dados', color: 'orange', desc: 'Modelagem, governança, data mesh' },
                   { name: 'Engenharia de Dados', color: 'green', desc: 'Pipelines, ETL, streaming, Spark' },
-                ]).map(item => (
+                ]).map((item) => (
                   <div key={item.name} className="flex items-center gap-2 p-2 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700/50">
                     <div className={cn('w-3 h-3 rounded', `${item.color}-500`)} />
                     <div className="flex-1 min-w-0">
@@ -632,15 +453,14 @@ export default function Dashboard() {
               <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-3">
                 Entidades Organizacionais Mapeadas
               </h3>
-              {entityCounts.length === 0 ? (
-                <div className="flex items-center justify-center h-16 text-center">
-                  <span className="text-xs text-gray-500 dark:text-gray-400">
-                    Nenhuma entidade identificada nos documentos processados.
-                  </span>
-                </div>
-              ) : (
-                <div className="space-y-1 text-xs text-gray-500 dark:text-gray-400">
-                  {entityCounts.map(({ entity, count }) => (
+              <div className="space-y-1 text-xs text-gray-500 dark:text-gray-400">
+                {documents.flatMap((d) =>
+                  d.evolutionEvents.flatMap((e) => e.entities)
+                ).filter((entity, idx, arr) => arr.indexOf(entity) === idx).map((entity) => {
+                  const count = documents.flatMap((d) =>
+                    d.evolutionEvents.flatMap((e) => e.entities)
+                  ).filter((e) => e === entity).length;
+                  return (
                     <div
                       key={entity}
                       className="flex items-center gap-2 p-1.5 rounded hover:bg-gray-50 dark:hover:bg-gray-700/50 cursor-pointer"
@@ -652,9 +472,9 @@ export default function Dashboard() {
                         {count}x
                       </span>
                     </div>
-                  ))}
-                </div>
-              )}
+                  );
+                })}
+              </div>
             </div>
           </aside>
         </div>
