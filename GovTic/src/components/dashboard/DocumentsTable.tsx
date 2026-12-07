@@ -23,16 +23,18 @@ const DISCIPLINE_BORDER_COLORS: Record<DataDiscipline, string> = {
 interface DocumentsTableProps {
   documents: ProcessedDocument[];
   onDelete?: (id: string) => Promise<void>;
+  onDeleteSelected?: (ids: string[]) => Promise<void>;
   selectedDiscipline?: DataDiscipline | 'all';
   onDisciplineChange?: (discipline: DataDiscipline | 'all') => void;
 }
 
-export function DocumentsTable({ documents, onDelete, selectedDiscipline: selectedDisciplineProp, onDisciplineChange }: DocumentsTableProps) {
+export function DocumentsTable({ documents, onDelete, onDeleteSelected, selectedDiscipline: selectedDisciplineProp, onDisciplineChange }: DocumentsTableProps) {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedDiscipline, setSelectedDiscipline] = useState<DataDiscipline | 'all'>('all');
   const [expandedRow, setExpandedRow] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
   const activeDiscipline = selectedDisciplineProp ?? selectedDiscipline;
 
@@ -49,8 +51,27 @@ export function DocumentsTable({ documents, onDelete, selectedDiscipline: select
     return matchesSearch && matchesDiscipline;
   });
 
+  const isAllSelected = filteredDocuments.length > 0 && filteredDocuments.every(doc => selectedIds.has(doc.id));
+
   const toggleRow = (id: string) => {
     setExpandedRow(prev => prev === id ? null : id);
+  };
+
+  const toggleRowSelection = (id: string) => {
+    setSelectedIds(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleSelectAll = () => {
+    if (isAllSelected) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(filteredDocuments.map(doc => doc.id)));
+    }
   };
 
   const handleDelete = async (id: string) => {
@@ -63,6 +84,18 @@ export function DocumentsTable({ documents, onDelete, selectedDiscipline: select
       }
     } else {
       setDeleteConfirmId(id);
+    }
+  };
+
+  const handleDeleteSelected = async () => {
+    if (selectedIds.size === 0 || !onDeleteSelected) return;
+    if (!window.confirm(`Excluir ${selectedIds.size} documento(s) selecionado(s)? Esta ação não pode ser desfeita.`)) return;
+    setDeletingId('batch');
+    try {
+      await onDeleteSelected([...selectedIds]);
+      setSelectedIds(new Set());
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -87,39 +120,73 @@ export function DocumentsTable({ documents, onDelete, selectedDiscipline: select
   }
 
   return (
-    <div className="govtic-card">
-      <div className="govtic-card-header">
-        <div className="flex flex-col sm:flex-row gap-4">
-          <div className="relative flex-1">
-            <Search className="govtic-search-icon" />
-            <input
-              type="text"
-              placeholder="Buscar por nome do arquivo ou conteúdo..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="govtic-search-input"
-            />
-          </div>
-          <div className="relative">
-            <Filter className="govtic-search-icon" />
-            <select
-              value={activeDiscipline}
-              onChange={(e) => handleDisciplineChange(e.target.value as DataDiscipline | 'all')}
-              className="govtic-select"
-            >
-              <option value="all">Todas as áreas</option>
-              {DISCIPLINES.map(d => (
-                <option key={d} value={d}>{d}</option>
-              ))}
-            </select>
+      <div className="govtic-card">
+        <div className="govtic-card-header">
+          <div className="flex flex-col sm:flex-row gap-4">
+            <div className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={isAllSelected}
+                onChange={toggleSelectAll}
+                disabled={filteredDocuments.length === 0}
+                className="w-4 h-4 rounded border-gray-300 dark:border-gray-600 text-indigo-600 dark:text-indigo-400 focus:ring-indigo-500"
+              />
+              {selectedIds.size > 0 && (
+                <span className="text-sm text-gray-600 dark:text-gray-300">
+                  {selectedIds.size} selecionado{selectedIds.size !== 1 ? 's' : ''}
+                </span>
+              )}
+            </div>
+            <div className="relative flex-1">
+              <Search className="govtic-search-icon" />
+              <input
+                type="text"
+                placeholder="Buscar por nome do arquivo ou conteúdo..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="govtic-search-input"
+              />
+            </div>
+            <div className="relative">
+              <Filter className="govtic-search-icon" />
+              <select
+                value={activeDiscipline}
+                onChange={(e) => handleDisciplineChange(e.target.value as DataDiscipline | 'all')}
+                className="govtic-select"
+              >
+                <option value="all">Todas as áreas</option>
+                {DISCIPLINES.map(d => (
+                  <option key={d} value={d}>{d}</option>
+                ))}
+              </select>
+            </div>
+            {selectedIds.size > 0 && (
+              <button
+                onClick={handleDeleteSelected}
+                disabled={deletingId === 'batch'}
+                className="govtic-btn govtic-btn-danger px-3 py-1.5 text-sm"
+              >
+                {deletingId === 'batch' ? 'Excluindo...' : `Excluir ${selectedIds.size} selecionado${selectedIds.size !== 1 ? 's' : ''}`}
+              </button>
+            )}
           </div>
         </div>
-      </div>
 
       <div className="govtic-table">
         <table className="govtic-table-table">
           <thead className="govtic-table-thead">
             <tr>
+              {selectedIds.size > 0 && (
+                <th className="govtic-table-th w-8">
+                  <input
+                    type="checkbox"
+                    checked={isAllSelected}
+                    onChange={toggleSelectAll}
+                    disabled={filteredDocuments.length === 0}
+                    className="w-4 h-4 rounded border-gray-300 dark:border-gray-600 text-indigo-600 dark:text-indigo-400 focus:ring-indigo-500"
+                  />
+                </th>
+              )}
               <th className="govtic-table-th">Documento</th>
               <th className="govtic-table-th">Data</th>
               <th className="govtic-table-th">GOVTIC</th>
@@ -138,6 +205,19 @@ export function DocumentsTable({ documents, onDelete, selectedDiscipline: select
                     expandedRow === doc.id && 'govtic-table-row.expanded'
                   )}
                 >
+                  {selectedIds.size > 0 && (
+                    <td className="govtic-table-cell w-8">
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.has(doc.id)}
+                        onChange={(e) => {
+                          e.stopPropagation();
+                          toggleRowSelection(doc.id);
+                        }}
+                        className="w-4 h-4 rounded border-gray-300 dark:border-gray-600 text-indigo-600 dark:text-indigo-400 focus:ring-indigo-500"
+                      />
+                    </td>
+                  )}
                   <td className="govtic-table-cell">
                     <div className="flex items-center gap-3">
                       <FileText className="w-5 h-5 text-gray-400" />
@@ -209,7 +289,7 @@ export function DocumentsTable({ documents, onDelete, selectedDiscipline: select
                 </tr>
                 {deleteConfirmId === doc.id && (
                   <tr>
-                    <td colSpan={5} className="px-4 py-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800">
+                    <td colSpan={6} className="px-4 py-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800">
                       <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
                         <div className="flex items-center gap-3">
                           <AlertTriangle className="w-5 h-5 text-red-600 dark:text-red-400" />
@@ -250,7 +330,7 @@ export function DocumentsTable({ documents, onDelete, selectedDiscipline: select
                 )}
                 {expandedRow === doc.id && (
                   <tr>
-                    <td colSpan={5} className="px-4 py-4 bg-gray-50 dark:bg-gray-700/30">
+                    <td colSpan={6} className="px-4 py-4 bg-gray-50 dark:bg-gray-700/30">
                       <div className="space-y-3">
                         {doc.occurrences.length > 0 ? (
                           doc.occurrences.map((occ, index) => (

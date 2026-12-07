@@ -1,14 +1,25 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { RefreshCw, Loader2, AlertTriangle, Search as SearchIcon, X } from 'lucide-react';
+import {
+  RefreshCw,
+  Loader2,
+  AlertTriangle,
+  Search as SearchIcon,
+  X,
+  LayoutDashboard,
+  FileText,
+  Activity,
+  Upload,
+  Menu,
+  ChevronLeft,
+} from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
   useDocuments,
 } from '@/hooks/useDocuments';
 import { useTimeline } from '@/hooks/useTimeline';
 import { useSearch } from '@/hooks/useSearch';
-import { StatsCards } from '@/components/dashboard/StatsCards';
 import { DocumentsTable } from '@/components/dashboard/DocumentsTable';
 import { UploadZone } from '@/components/upload/UploadZone';
 import { OrgChart } from '@/components/timeline/OrgChart';
@@ -17,7 +28,7 @@ import { ActsTimeline } from '@/components/timeline/ActsTimeline';
 import type { DataDiscipline } from '@/types';
 
 export default function Dashboard() {
-  const { documents, stats, loading: docsLoading, error: docsError, refresh: refreshDocs } = useDocuments();
+  const { documents, loading: docsLoading, error: docsError, refresh: refreshDocs } = useDocuments();
   const { events: timelineEvents, loading: timelineLoading, refresh: refreshTimeline } = useTimeline();
   const { results: searchResults, loading: searchLoading, search: handleSearch, clear: clearSearch } = useSearch();
 
@@ -25,6 +36,7 @@ export default function Dashboard() {
   const [selectedDiscipline, setSelectedDiscipline] = useState<DataDiscipline | 'all'>('all');
   const [activeTab, setActiveTab] = useState<'estrutura' | 'equipe' | 'atos_contratos'>('estrutura');
   const [isUploading, setIsUploading] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
 
   const searchInputRef = useRef<HTMLInputElement>(null);
 
@@ -102,6 +114,18 @@ export default function Dashboard() {
     }
   }, [refreshDocs, refreshTimeline]);
 
+  const handleDeleteSelected = useCallback(async (ids: string[]) => {
+    try {
+      await Promise.allSettled(
+        ids.map((id) => fetch(`/api/documents/${id}`, { method: 'DELETE' }))
+      );
+      await refreshDocs();
+      await refreshTimeline();
+    } catch (err) {
+      console.error('Erro ao excluir documentos selecionados:', err);
+    }
+  }, [refreshDocs, refreshTimeline]);
+
   const handleClearSearch = useCallback(() => {
     if (searchDebounceRef.current) {
       clearTimeout(searchDebounceRef.current);
@@ -118,7 +142,7 @@ export default function Dashboard() {
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
       <header className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 sticky top-0 z-50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="w-full px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-indigo-600 to-purple-600 flex items-center justify-center">
@@ -183,7 +207,7 @@ export default function Dashboard() {
         </div>
       </header>
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <main className="w-full px-4 sm:px-6 lg:px-8 py-8">
         {docsError && (
           <div className="mb-6 p-4 rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 flex items-center gap-3">
             <AlertTriangle className="w-5 h-5 text-red-600 dark:text-red-400 flex-shrink-0" />
@@ -197,285 +221,254 @@ export default function Dashboard() {
           </div>
         )}
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2 space-y-6">
-            <section aria-labelledby="upload-heading">
-              <h2 id="upload-heading" className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
-                Upload de Documento
-              </h2>
-              <UploadZone
-                onUploadComplete={handleUploadComplete}
-                disabled={isUploading}
-              />
-              {isUploading && (
-                <div className="mt-4 p-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg flex items-center gap-3">
-                  <Loader2 className="w-5 h-5 text-blue-600 dark:text-blue-400 animate-spin" />
-                  <p className="text-blue-700 dark:text-blue-300">Processando documento...</p>
-                </div>
-              )}
-            </section>
-
-            <section aria-labelledby="documents-heading">
-              <div className="flex items-center justify-between mb-4">
-                <h2 id="documents-heading" className="text-lg font-semibold text-gray-900 dark:text-white">
-                  Documentos Processados
-                </h2>
-                <span className="text-sm text-gray-500 dark:text-gray-400">
-                  {documents.length} documento{documents.length !== 1 ? 's' : ''}
-                </span>
-              </div>
-              <DocumentsTable
-                documents={documents}
-                onDelete={handleDeleteDocument}
-                selectedDiscipline={selectedDiscipline}
-                onDisciplineChange={setSelectedDiscipline}
-              />
-            </section>
-
-            <section aria-labelledby="timeline-heading">
-              <div className="flex items-center justify-between mb-4">
+        <div className="flex h-full">
+          <aside
+            className={cn(
+              'fixed left-0 top-16 z-20 h-[calc(100vh-4rem)] transition-all duration-300 ease-in-out overflow-hidden border-r border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800',
+              sidebarOpen ? 'w-60' : 'w-16'
+            )}
+          >
+            <div className="flex flex-col h-full">
+              <div className="flex items-center justify-between h-14 px-3 bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
                 <div className="flex items-center gap-2">
-                  <h2 id="timeline-heading" className="text-lg font-semibold text-gray-900 dark:text-white">
-                    Trajetória & Evolução GOVTIC
-                  </h2>
-                  <span className="text-sm text-gray-500 dark:text-gray-400">
-                    {timelineEvents.length} marco{timelineEvents.length !== 1 ? 's' : ''}
-                  </span>
-                </div>
-                <button
-                  onClick={handleReprocess}
-                  disabled={timelineLoading}
-                  className={cn(
-                    'flex items-center gap-2 px-3 py-1.5 text-xs font-medium bg-indigo-50 dark:bg-indigo-900/30 border border-indigo-200 dark:border-indigo-800 rounded-lg text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-colors disabled:opacity-50',
-                  )}
-                >
-                  <RefreshCw className="w-3 h-3" />
-                  {timelineLoading ? 'Reprocessando...' : 'Reprocessar todos'}
-                </button>
-              </div>
-
-              <div className="flex gap-1 mb-3 border-b border-gray-200 dark:border-gray-700 pb-1">
-                <button
-                  onClick={() => setActiveTab('estrutura')}
-                  className={cn(
-                    'px-3 py-1.5 text-xs font-medium border-b-2 transition-all',
-                    activeTab === 'estrutura'
-                      ? 'border-indigo-500 text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/10'
-                      : 'text-gray-500 dark:text-gray-400 hover:text-gray-600 dark:hover:text-gray-300'
-                  )}
-                >
-                  1. Estrutura (Organograma)
-                </button>
-                <button
-                  onClick={() => setActiveTab('equipe')}
-                  className={cn(
-                    'px-3 py-1.5 text-xs font-medium border-b-2 transition-all',
-                    activeTab === 'equipe'
-                      ? 'border-indigo-500 text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/10'
-                      : 'text-gray-500 dark:text-gray-400 hover:text-gray-600 dark:hover:text-gray-300'
-                  )}
-                >
-                  2. Equipe & Nomeações
-                </button>
-                <button
-                  onClick={() => setActiveTab('atos_contratos')}
-                  className={cn(
-                    'px-3 py-1.5 text-xs font-medium border-b-2 transition-all',
-                    activeTab === 'atos_contratos'
-                      ? 'border-indigo-500 text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/10'
-                      : 'text-gray-500 dark:text-gray-400 hover:text-gray-600 dark:hover:text-gray-300'
-                  )}
-                >
-                  3. Atos, Contratos & Decretos
-                </button>
-              </div>
-
-              <div className="space-y-2">
-                {activeTab === 'estrutura' && (
-                  <OrgChart events={timelineEvents} />
-                )}
-                {activeTab === 'equipe' && (
-                  <TeamTimeline events={timelineEvents} />
-                )}
-                {activeTab === 'atos_contratos' && (
-                  <ActsTimeline events={timelineEvents} />
-                )}
-              </div>
-
-              {timelineLoading && (
-                <div className="mt-4 p-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg flex items-center gap-3">
-                  <Loader2 className="w-5 h-5 text-blue-600 dark:text-blue-400 animate-spin" />
-                  <p className="text-blue-700 dark:text-blue-300">Reclassificando documentos...</p>
-                </div>
-              )}
-            </section>
-
-            {globalSearchTerm && (
-              <section aria-labelledby="search-heading" className="mt-6">
-                <div className="flex items-center justify-between mb-3">
-                  <div className="flex items-center gap-2">
-                    <SearchIcon className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
-                    <h3 id="search-heading" className="text-lg font-semibold text-gray-900 dark:text-white">
-                      Busca: "{globalSearchTerm}"
-                    </h3>
+                  <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-600 to-purple-600 flex items-center justify-center">
+                    <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                    </svg>
                   </div>
+                  {sidebarOpen && <span className="text-sm font-semibold text-gray-900 dark:text-white">GOVTIC</span>}
+                </div>
+                <button
+                  onClick={() => setSidebarOpen(!sidebarOpen)}
+                  className="p-2 rounded hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
+                  aria-label={sidebarOpen ? 'Recolher sidebar' : 'Expandir sidebar'}
+                >
+                  {sidebarOpen ? <ChevronLeft className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+                </button>
+              </div>
+              <nav className="flex-1 overflow-y-auto space-y-1 px-2 py-3">
+                {[
+                  { label: 'Dashboard', icon: <LayoutDashboard className="w-4 h-4" /> },
+                  { label: 'Documentos', icon: <FileText className="w-4 h-4" /> },
+                  { label: 'Trajetória', icon: <Activity className="w-4 h-4" /> },
+                  { label: 'Upload', icon: <Upload className="w-4 h-4" /> },
+                ].map((item) => (
                   <button
-                    onClick={handleClearSearch}
-                    className="text-xs font-medium text-red-600 dark:text-red-400 hover:underline"
+                    key={item.label}
+                    onClick={() => {}}
+                    className={cn(
+                      'w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-colors',
+                      'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-900 dark:hover:text-white',
+                      'bg-indigo-50 dark:bg-indigo-900/20 text-indigo-700 dark:text-indigo-400'
+                    )}
                   >
-                    Limpar busca
+                    {item.icon}
+                    {sidebarOpen && <span className="font-medium">{item.label}</span>}
                   </button>
-                </div>
-                {searchLoading && (
-                  <div className="p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg flex items-center gap-3">
-                    <Loader2 className="w-4 h-4 text-blue-600 dark:text-blue-400 animate-spin" />
-                    <p className="text-blue-700 dark:text-blue-300 text-sm">Buscando...</p>
-                  </div>
-                )}
-                {!searchLoading && searchResults.total === 0 && (
-                  <div className="p-8 text-center">
-                    <SearchIcon className="w-10 h-10 text-gray-300 dark:text-gray-600 mx-auto mb-4" />
-                    <p className="text-gray-500 dark:text-gray-400 text-sm">
-                      Nenhuma ocorrência de "{globalSearchTerm}" encontrada
-                    </p>
-                  </div>
-                )}
-                {!searchLoading && searchResults.total > 0 && (
-                  <div className="space-y-3">
-                    <p className="text-xs font-medium text-gray-600 dark:text-gray-300 mb-2">
-                      {searchResults.total} ocorrência{searchResults.total !== 1 ? 's' : ''} encontrada{searchResults.total !== 1 ? 's' : ''}
-                      {searchResults.dateRange.start && (
-                        <span className="ml-2 text-xs text-gray-400">
-                          entre {searchResults.dateRange.start} e {searchResults.dateRange.end}
-                        </span>
-                      )}
-                    </p>
-                    <div className="space-y-2">
-                      {searchResults.results.map((result, index) => (
-                        <div
-                          key={index}
-                          className="p-3 rounded-lg border border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50"
-                        >
-                          <div className="flex items-start gap-2 mb-1">
-                            <span
-                              className={result.type === 'event' ? 'text-[10px] font-medium uppercase px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300' : 'text-[10px] font-medium uppercase px-1.5 py-0.5 rounded bg-gray-100 text-gray-700 dark:bg-gray-700/30 dark:text-gray-300'}
-                            >
-                              {result.type === 'event' ? result.milestoneType : result.type === 'document' ? 'Documento' : 'Ocorrência'}
-                            </span>
-                            <span className="text-xs text-gray-500 dark:text-gray-400">
-                              {result.documentFilename}
-                            </span>
-                          </div>
-                          <p className="text-sm text-gray-700 dark:text-gray-300">
-                            {result.highlightedSnippet ? (
-                              <span dangerouslySetInnerHTML={{ __html: result.highlightedSnippet }} />
-                            ) : (
-                              result.snippet
-                            )}
-                          </p>
-                          <div className="flex items-center gap-2 text-[10px] text-gray-400 mt-1">
-                            {result.referenceDate && (
-                              <span>📅 {result.referenceDate}</span>
-                            )}
-                            {result.entities && result.entities.length > 0 && (
-                              <span>🏷️ {result.entities.join(', ')}</span>
-                            )}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
+                ))}
+              </nav>
+            </div>
+          </aside>
+
+          <div className={cn('flex-1 transition-all duration-300 ease-in-out', sidebarOpen ? 'ml-60' : 'ml-16')}>
+            <div className="space-y-8">
+              <section aria-labelledby="upload-heading">
+                <h2 id="upload-heading" className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
+                  Upload de Documento
+                </h2>
+                <UploadZone
+                  onUploadComplete={handleUploadComplete}
+                  disabled={isUploading}
+                />
+                {isUploading && (
+                  <div className="mt-4 p-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg flex items-center gap-3">
+                    <Loader2 className="w-5 h-5 text-blue-600 dark:text-blue-400 animate-spin" />
+                    <p className="text-blue-700 dark:text-blue-300">Processando documento...</p>
                   </div>
                 )}
               </section>
-            )}
-          </div>
 
-          <aside className="space-y-6">
-            <StatsCards stats={stats} onFilterDiscipline={setSelectedDiscipline} />
+              <section aria-labelledby="documents-heading">
+                <div className="flex items-center justify-between mb-4">
+                  <h2 id="documents-heading" className="text-lg font-semibold text-gray-900 dark:text-white">
+                    Documentos Processados
+                  </h2>
+                  <span className="text-sm text-gray-500 dark:text-gray-400">
+                    {documents.length} documento{documents.length !== 1 ? 's' : ''}
+                  </span>
+                </div>
+                <DocumentsTable
+                  documents={documents}
+                  onDelete={handleDeleteDocument}
+                  onDeleteSelected={handleDeleteSelected}
+                  selectedDiscipline={selectedDiscipline}
+                  onDisciplineChange={setSelectedDiscipline}
+                />
+              </section>
 
-            <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 p-5">
-              <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-3">
-                Como funciona
-              </h3>
-              <ol className="space-y-2 text-sm text-gray-600 dark:text-gray-400">
-                <li className="flex items-start gap-2">
-                  <span className="flex-shrink-0 w-5 h-5 rounded-full bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 text-xs font-medium flex items-center justify-center">1</span>
-                  Faça upload de um PDF contendo o termo <code className="bg-gray-100 dark:bg-gray-700 px-1 rounded">GOVTIC</code>
-                </li>
-                <li className="flex items-start gap-2">
-                  <span className="flex-shrink-0 w-5 h-5 rounded-full bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 text-xs font-medium flex items-center justify-center">2</span>
-                  O sistema extrai o texto e identifica o contexto
-                </li>
-                <li className="flex items-start gap-2">
-                  <span className="flex-shrink-0 w-5 h-5 rounded-full bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 text-xs font-medium flex items-center justify-center">3</span>
-                  Classifica em 4 áreas: Análise, Ciência, Arquitetura e Engenharia de Dados
-                </li>
-                <li className="flex items-start gap-2">
-                  <span className="flex-shrink-0 w-5 h-5 rounded-full bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 text-xs font-medium flex items-center justify-center">4</span>
-                  Visualize os resultados no dashboard em tempo real
-                </li>
-                <li className="flex items-start gap-2">
-                  <span className="flex-shrink-0 w-5 h-5 rounded-full bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 text-xs font-medium flex items-center justify-center">5</span>
-                  Acompanhe a trajetória evolutiva da GOVTIC com marcos cronológicos
-                </li>
-              </ol>
-            </div>
-
-            <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 p-5">
-              <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-3">
-                Áreas de Classificação
-              </h3>
-              <div className="space-y-2">
-                {([
-                  { name: 'Análise de Dados', color: 'blue', desc: 'BI, relatórios, KPIs, visualização' },
-                  { name: 'Ciência de Dados', color: 'purple', desc: 'ML, modelos, experimentação, NLP' },
-                  { name: 'Arquitetura de Dados', color: 'orange', desc: 'Modelagem, governança, data mesh' },
-                  { name: 'Engenharia de Dados', color: 'green', desc: 'Pipelines, ETL, streaming, Spark' },
-                ]).map((item) => (
-                  <div key={item.name} className="flex items-center gap-2 p-2 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700/50">
-                    <div className={cn('w-3 h-3 rounded', `${item.color}-500`)} />
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-gray-900 dark:text-white truncate">{item.name}</p>
-                      <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{item.desc}</p>
-                    </div>
+              <section aria-labelledby="timeline-heading">
+                <div className="flex items-center justify-between mb-4">
+                  <div className="flex items-center gap-2">
+                    <h2 id="timeline-heading" className="text-lg font-semibold text-gray-900 dark:text-white">
+                      Trajetória & Evolução GOVTIC
+                    </h2>
+                    <span className="text-sm text-gray-500 dark:text-gray-400">
+                      {timelineEvents.length} marco{timelineEvents.length !== 1 ? 's' : ''}
+                    </span>
                   </div>
-                ))}
-              </div>
-            </div>
+                  <button
+                    onClick={handleReprocess}
+                    disabled={timelineLoading}
+                    className={cn(
+                      'flex items-center gap-2 px-3 py-1.5 text-xs font-medium bg-indigo-50 dark:bg-indigo-900/30 border border-indigo-200 dark:border-indigo-800 rounded-lg text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-colors disabled:opacity-50',
+                    )}
+                  >
+                    <RefreshCw className="w-3 h-3" />
+                    {timelineLoading ? 'Reprocessando...' : 'Reprocessar todos'}
+                  </button>
+                </div>
 
-            <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 p-5">
-              <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-3">
-                Entidades Organizacionais Mapeadas
-              </h3>
-              <div className="space-y-1 text-xs text-gray-500 dark:text-gray-400">
-                {documents.flatMap((d) =>
-                  d.evolutionEvents.flatMap((e) => e.entities)
-                ).filter((entity, idx, arr) => arr.indexOf(entity) === idx).map((entity) => {
-                  const count = documents.flatMap((d) =>
-                    d.evolutionEvents.flatMap((e) => e.entities)
-                  ).filter((e) => e === entity).length;
-                  return (
-                    <div
-                      key={entity}
-                      className="flex items-center gap-2 p-1.5 rounded hover:bg-gray-50 dark:hover:bg-gray-700/50 cursor-pointer"
-                      onClick={() => setGlobalSearchTerm(entity)}
-                    >
-                      <span className="w-3 h-3 rounded-full bg-indigo-500 dark:bg-indigo-400 flex-shrink-0" />
-                      <span className="font-medium">{entity}</span>
-                      <span className="ml-auto text-[10px] font-medium bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 px-1.5 py-0.5 rounded">
-                        {count}x
-                      </span>
+                <div className="flex gap-1 mb-3 border-b border-gray-200 dark:border-gray-700 pb-1">
+                  <button
+                    onClick={() => setActiveTab('estrutura')}
+                    className={cn(
+                      'px-3 py-1.5 text-xs font-medium border-b-2 transition-all',
+                      activeTab === 'estrutura'
+                        ? 'border-indigo-500 text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/10'
+                        : 'text-gray-500 dark:text-gray-400 hover:text-gray-600 dark:hover:text-gray-300'
+                    )}
+                  >
+                    1. Estrutura (Organograma)
+                  </button>
+                  <button
+                    onClick={() => setActiveTab('equipe')}
+                    className={cn(
+                      'px-3 py-1.5 text-xs font-medium border-b-2 transition-all',
+                      activeTab === 'equipe'
+                        ? 'border-indigo-500 text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/10'
+                        : 'text-gray-500 dark:text-gray-400 hover:text-gray-600 dark:hover:text-gray-300'
+                    )}
+                  >
+                    2. Equipe & Nomeações
+                  </button>
+                  <button
+                    onClick={() => setActiveTab('atos_contratos')}
+                    className={cn(
+                      'px-3 py-1.5 text-xs font-medium border-b-2 transition-all',
+                      activeTab === 'atos_contratos'
+                        ? 'border-indigo-500 text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/10'
+                        : 'text-gray-500 dark:text-gray-400 hover:text-gray-600 dark:hover:text-gray-300'
+                    )}
+                  >
+                    3. Atos, Contratos & Decretos
+                  </button>
+                </div>
+
+                <div className="space-y-2">
+                  {activeTab === 'estrutura' && (
+                    <OrgChart events={timelineEvents} />
+                  )}
+                  {activeTab === 'equipe' && (
+                    <TeamTimeline events={timelineEvents} />
+                  )}
+                  {activeTab === 'atos_contratos' && (
+                    <ActsTimeline events={timelineEvents} />
+                  )}
+                </div>
+
+                {timelineLoading && (
+                  <div className="mt-4 p-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg flex items-center gap-3">
+                    <Loader2 className="w-5 h-5 text-blue-600 dark:text-blue-400 animate-spin" />
+                    <p className="text-blue-700 dark:text-blue-300">Reclassificando documentos...</p>
+                  </div>
+                )}
+              </section>
+
+              {globalSearchTerm && (
+                <section aria-labelledby="search-heading" className="mt-6">
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="flex items-center gap-2">
+                      <SearchIcon className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+                      <h3 id="search-heading" className="text-lg font-semibold text-gray-900 dark:text-white">
+                        Busca: "{globalSearchTerm}"
+                      </h3>
                     </div>
-                  );
-                })}
-              </div>
+                    <button
+                      onClick={handleClearSearch}
+                      className="text-xs font-medium text-red-600 dark:text-red-400 hover:underline"
+                    >
+                      Limpar busca
+                    </button>
+                  </div>
+                  {searchLoading && (
+                    <div className="p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg flex items-center gap-3">
+                      <Loader2 className="w-4 h-4 text-blue-600 dark:text-blue-400 animate-spin" />
+                      <p className="text-blue-700 dark:text-blue-300 text-sm">Buscando...</p>
+                    </div>
+                  )}
+                  {!searchLoading && searchResults.total === 0 && (
+                    <div className="p-8 text-center">
+                      <SearchIcon className="w-10 h-10 text-gray-300 dark:text-gray-600 mx-auto mb-4" />
+                      <p className="text-gray-500 dark:text-gray-400 text-sm">
+                        Nenhuma ocorrência de "{globalSearchTerm}" encontrada
+                      </p>
+                    </div>
+                  )}
+                  {!searchLoading && searchResults.total > 0 && (
+                    <div className="space-y-3">
+                      <p className="text-xs font-medium text-gray-600 dark:text-gray-300 mb-2">
+                        {searchResults.total} ocorrência{searchResults.total !== 1 ? 's' : ''} encontrada{searchResults.total !== 1 ? 's' : ''}
+                        {searchResults.dateRange.start && (
+                          <span className="ml-2 text-xs text-gray-400">
+                            entre {searchResults.dateRange.start} e {searchResults.dateRange.end}
+                          </span>
+                        )}
+                      </p>
+                      <div className="space-y-2">
+                        {searchResults.results.map((result, index) => (
+                          <div
+                            key={index}
+                            className="p-3 rounded-lg border border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50"
+                          >
+                            <div className="flex items-start gap-2 mb-1">
+                              <span
+                                className={result.type === 'event' ? 'text-[10px] font-medium uppercase px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300' : 'text-[10px] font-medium uppercase px-1.5 py-0.5 rounded bg-gray-100 text-gray-700 dark:bg-gray-700/30 dark:text-gray-300'}
+                              >
+                                {result.type === 'event' ? result.milestoneType : result.type === 'document' ? 'Documento' : 'Ocorrência'}
+                              </span>
+                              <span className="text-xs text-gray-500 dark:text-gray-400">
+                                {result.documentFilename}
+                              </span>
+                            </div>
+                            <p className="text-sm text-gray-700 dark:text-gray-300">
+                              {result.highlightedSnippet ? (
+                                <span dangerouslySetInnerHTML={{ __html: result.highlightedSnippet }} />
+                              ) : (
+                                result.snippet
+                              )}
+                            </p>
+                            <div className="flex items-center gap-2 text-[10px] text-gray-400 mt-1">
+                              {result.referenceDate && (
+                                <span>📅 {result.referenceDate}</span>
+                              )}
+                              {result.entities && result.entities.length > 0 && (
+                                <span>🏷️ {result.entities.join(', ')}</span>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </section>
+              )}
             </div>
-          </aside>
+          </div>
         </div>
       </main>
 
       <footer className="bg-white dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700 mt-12">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+        <div className="w-full px-4 sm:px-6 lg:px-8 py-4">
           <p className="text-center text-sm text-gray-500 dark:text-gray-400">
             GOVTIC Dashboard — Powered by Next.js, Neon PostgreSQL & Vercel
           </p>
